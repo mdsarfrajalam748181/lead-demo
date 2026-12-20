@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-400:#4d94f5;
+  --color-brand-500:#0066ff;
+  --color-brand-600:#003BB2;
+  --color-brand-700:#002d8f;
+  --color-navy-900:#0B1120;
+  --color-navy-800:#111827;
+  --color-navy-700:#1a2332;
+  --color-navy-600:#243044;
+  --color-hot:#10B981;
+  --color-hot-bg:#10B98118;
+  --color-hot-border:#10B98130;
+  --color-warm:#F59E0B;
+  --color-warm-bg:#F59E0B18;
+  --color-warm-border:#F59E0B30;
+}
+
+@theme {
+  --color-slate-850: #1e293b;
+}
+
+:root {
+  --background: #020617;
+  --foreground: #f1f5f9;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+
+
+@keyframes confirmPulse{0%{transform:scale(1)}40%{transform:scale(1.04)}100%{transform:scale(1)}}
+.animate-confirm{animation:confirmPulse 350ms ease-out}
+@keyframes fadeSlideIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.animate-fade-in{animation:fadeSlideIn 280ms ease-out}

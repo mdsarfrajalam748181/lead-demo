@@ -1,0 +1,119 @@
+import { NextResponse } from "next/server";
+import Anthropic from "@anthropic-ai/sdk";
+import type { AnalyzeResponse } from "@/types";
+
+const anthropic = new Anthropic({
+  apiKey: process.env.ANTHROPIC_API_KEY,
+});
+
+const MAX_FIELD_LENGTH = 2000;
+const VALID_NICHES = ["Real Estate", "Dental Clinic", "Roofing / Home Services"] as const;
+
+function validateInput(body: unknown): { name: string; contact: string; message: string; niche: string } {
+  if (!body || typeof body !== "object") {
+    throw new Error("Invalid request body");
+  }
+  const { name, contact, message, niche } = body as Record<string, unknown>;
+  if (typeof name !== "string" || name.trim().length === 0 || name.length > MAX_FIELD_LENGTH) {
+    throw new Error("Name is required and must be under 2000 characters");
+  }
+  if (typeof contact !== "string" || contact.trim().length === 0 || contact.length > MAX_FIELD_LENGTH) {
+    throw new Error("Contact is required and must be under 2000 characters");
+  }
+  if (typeof message !== "string" || message.trim().length === 0 || message.length > MAX_FIELD_LENGTH) {
+    throw new Error("Message is required and must be under 2000 characters");
+  }
+  if (typeof niche !== "string" || !VALID_NICHES.includes(niche as (typeof VALID_NICHES)[number])) {
+    throw new Error("Niche must be one of: Real Estate, Dental Clinic, Roofing / Home Services");
+  }
+  return { name: name.trim(), contact: contact.trim(), message: message.trim(), niche };
+}
+
+function getMockResponse(name: string, niche: string, message: string): AnalyzeResponse {
+  const lowerMsg = message.toLowerCase();
+  let status: "HOT" | "WARM" | "COLD" = "COLD";
+  let reason = "";
+  if (lowerMsg.includes("urgent") || lowerMsg.includes("asap") || lowerMsg.includes("today") || lowerMsg.includes("now") || lowerMsg.includes("sell") || lowerMsg.includes("replace") || lowerMsg.includes("damage")) {
+    status = "HOT";
+    reason = "Urgent language and immediate action keywords indicate a ready-to-buy lead.";
+  } else if (lowerMsg.includes("interested") || lowerMsg.includes("looking") || lowerMsg.includes("need") || lowerMsg.includes("quote") || lowerMsg.includes("consultation")) {
+    status = "WARM";
+    reason = "Clear need expressed with research intent - good candidate for prompt follow-up.";
+  } else {
+    status = "COLD";
+    reason = "Vague or exploratory inquiry - requires further qualification before active outreach.";
+  }
+  return {
+    reply: `Hi ${name.split(" ")[0]}! Thank you for your interest in our ${niche} services. We have reviewed your enquiry and would love to help. A member of our team will reach out shortly.`,
+    status,
+    reason,
+    followupDraft: `Hi ${name.split(" ")[0]}, following up on your ${niche} enquiry. We have great options tailored to your needs. Reply STOP to opt out.`,
+  };
+}
+
+async function analyzeWithAI(name: string, contact: string, niche: string, message: string): Promise<AnalyzeResponse> {
+  const prompt = `You are an AI lead qualification assistant. Analyze the following lead enquiry and respond with ONLY a valid JSON object (no markdown, no extra text):
+
+{
+  "reply": "A warm personalized 1-2 sentence reply",
+  "status": "HOT | WARM | COLD",
+  "reason": "A single concise sentence",
+  "followupDraft": "A short follow-up SMS draft"
+}
+
+Lead:
+- Name: ${name}
+- Contact: ${contact}
+- Niche: ${niche}
+- Message: ${message}
+
+Return ONLY the JSON object, nothing else.`;
+
+  const response = await anthropic.messages.create({
+    model: "claude-sonnet-4-20250514",
+    max_tokens: 1024,
+    temperature: 0.7,
+    messages: [{ role: "user", content: prompt }],
+  });
+
+  const contentBlock = response.content[0];
+  if (!contentBlock || contentBlock.type !== "text") {
+    throw new Error("Unexpected response format from AI");
+  }
+
+  const raw = contentBlock.text.trim();
+  const jsonMatch = raw.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) {
+    throw new Error("No JSON object found in AI response");
+  }
+
+  const parsed = JSON.parse(jsonMatch[0]) as Partial<AnalyzeResponse>;
+
+  if (!parsed.reply || !parsed.status || !["HOT", "WARM", "COLD"].includes(parsed.status) || !parsed.reason || !parsed.followupDraft) {
+    throw new Error("AI response missing required fields");
+  }
+
+  return parsed as AnalyzeResponse;
+}
+
+export async function POST(request: Request): Promise<NextResponse> {
+  try {
+    const body = await request.json();
+    const { name, contact, message, niche } = validateInput(body);
+    let result: AnalyzeResponse;
+    if (process.env.ANTHROPIC_API_KEY) {
+      result = await analyzeWithAI(name, contact, niche, message);
+    } else {
+      console.warn("ANTHROPIC_API_KEY not set - returning mock response for local testing");
+      result = getMockResponse(name, niche, message);
+      (result as AnalyzeResponse & { _mock?: boolean })._mock = true;
+    }
+    return NextResponse.json(result, { status: 200 });
+  } catch (error) {
+    console.error("Lead analysis error:", error);
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "An error occurred during lead analysis. Please try again." },
+      { status: 400 }
+    );
+  }
+}
