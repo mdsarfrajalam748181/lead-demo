@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { signSession, safeEqual, verifyPassword, SESSION_COOKIE, SESSION_TTL_MS, type SessionPayload } from "@/lib/auth";
-import { rateLimit, clientIp } from "@/lib/rate-limit";
+import { rateLimit, isLimited, clientIp } from "@/lib/rate-limit";
 import { findAgencyByEmail } from "@/lib/db";
 
 export async function POST(request: Request): Promise<NextResponse> {
@@ -12,8 +12,9 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: "Server configuration error" }, { status: 500 });
   }
 
-  if (!rateLimit(`login:${clientIp(request)}`, 10, 60_000)) {
-    return NextResponse.json({ error: "Too many attempts. Try again shortly." }, { status: 429 });
+  const failKey = `login-fail:${clientIp(request)}`;
+  if (isLimited(failKey, 10)) {
+    return NextResponse.json({ error: "Too many failed attempts. Try again later." }, { status: 429 });
   }
 
   try {
@@ -38,6 +39,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       }
       if (agency && verifyPassword(inputPassword, agency.passwordHash)) {
         if (!agency.isActive) {
+          rateLimit(failKey, 10, 15 * 60_000);
           return NextResponse.json({ error: "This account is paused. Please contact support." }, { status: 403 });
         }
         session = { role: "agency", email: agency.email, agencyId: agency.id };
@@ -45,6 +47,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
 
     if (!session) {
+      rateLimit(failKey, 10, 15 * 60_000);
       return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
     }
 

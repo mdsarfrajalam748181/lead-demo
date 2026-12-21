@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Trash2, User, Clock, MessageSquare, Copy, Check, Mail, MessageCircle } from "lucide-react";
+import { Trash2, User, Clock, MessageSquare, Copy, Check, Mail, MessageCircle, Search, Download } from "lucide-react";
 import type { Lead, PipelineStatus } from "@/types";
 import { getSynthLeads } from "@/lib/storage";
 
@@ -51,6 +51,7 @@ export default function LeadTable({ defaultShowSamples = false }: { defaultShowS
   const [loading, setLoading] = useState(true);
   const [showSamples, setShowSamples] = useState(defaultShowSamples);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
+  const [query, setQuery] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   async function loadLeads() {
@@ -104,13 +105,34 @@ export default function LeadTable({ defaultShowSamples = false }: { defaultShowS
   const userLeads = leads.filter((l) => !isSample(l.id));
   const sampleCount = leads.length - userLeads.length;
   const scopedLeads = showSamples ? leads : userLeads;
-  const visibleLeads = statusFilter === "ALL" ? scopedLeads : scopedLeads.filter((l) => l.status === statusFilter);
+  const q = query.trim().toLowerCase();
+  const visibleLeads = scopedLeads
+    .filter((l) => statusFilter === "ALL" || l.status === statusFilter)
+    .filter((l) => !q || [l.name, l.contact, l.message].some((f) => f.toLowerCase().includes(q)));
+
+  function exportCsv() {
+    const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const headers = ["Name", "Contact", "Niche", "AI Score", "Pipeline", "Message", "AI Summary", "Reply", "Follow-up Draft", "Created At"];
+    const rows = visibleLeads.map((l) => [
+      l.name, l.contact, l.niche, l.status, l.pipelineStatus ?? "New", l.message, l.reason, l.reply, l.followupDraft, l.createdAt,
+    ].map((v) => esc(String(v))).join(","));
+    const csv = [headers.map(esc).join(","), ...rows].join("\r\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `leads-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
 
   const kpis = [
     { label: "Total Leads", value: scopedLeads.length, cls: "text-white" },
-    { label: "HOT", value: scopedLeads.filter((l) => l.status === "HOT").length, cls: "text-hot" },
-    { label: "WARM", value: scopedLeads.filter((l) => l.status === "WARM").length, cls: "text-warm" },
-    { label: "COLD", value: scopedLeads.filter((l) => l.status === "COLD").length, cls: "text-slate-300" },
+    { label: "HOT", value: scopedLeads.filter((l) => l.status === "HOT").length, cls: "text-rose-400" },
+    { label: "WARM", value: scopedLeads.filter((l) => l.status === "WARM").length, cls: "text-amber-400" },
+    { label: "COLD", value: scopedLeads.filter((l) => l.status === "COLD").length, cls: "text-sky-400" },
   ];
 
   const pipelineSelectCls = "px-2 py-1 rounded-md bg-navy-700/40 border border-navy-600/60 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-600/40 disabled:opacity-50";
@@ -136,6 +158,17 @@ export default function LeadTable({ defaultShowSamples = false }: { defaultShowS
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500 pointer-events-none" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search name, contact, message..."
+              aria-label="Search leads"
+              className="w-full sm:w-60 h-9 pl-8 pr-3 rounded-lg bg-navy-700/40 border border-navy-600/60 text-white text-xs placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-600/40"
+            />
+          </div>
           <div className="flex items-center gap-1 rounded-lg border border-navy-600/60 p-1" role="group" aria-label="Filter leads by status">
             {FILTERS.map((f) => (
               <button
@@ -157,6 +190,14 @@ export default function LeadTable({ defaultShowSamples = false }: { defaultShowS
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-navy-600/60 text-slate-300 text-sm font-medium hover:bg-navy-700/50 hover:text-white transition-colors"
           >
             {showSamples ? "Hide Sample Leads" : "Show Sample Leads"}
+          </button>
+          <button
+            onClick={exportCsv}
+            disabled={visibleLeads.length === 0}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-navy-600/60 text-slate-300 text-sm font-medium hover:bg-navy-700/50 hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <Download className="h-4 w-4" />
+            Export CSV
           </button>
         </div>
       </div>
@@ -383,9 +424,11 @@ export default function LeadTable({ defaultShowSamples = false }: { defaultShowS
       {visibleLeads.length === 0 && (
         <div className="bg-navy-800/60 border border-navy-600/50 rounded-xl p-8 text-center">
           <p className="text-slate-400">
-            {statusFilter === "ALL"
-              ? "No leads yet. Submit an enquiry from the Lead Form page."
-              : `No ${statusFilter} leads match this filter.`}
+            {q
+              ? `No leads match "${query.trim()}".`
+              : statusFilter === "ALL"
+                ? "No leads yet. Submit an enquiry from the Lead Form page."
+                : `No ${statusFilter} leads match this filter.`}
           </p>
         </div>
       )}

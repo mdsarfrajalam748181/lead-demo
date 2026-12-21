@@ -14,6 +14,11 @@ export function rateLimit(key: string, limit: number, windowMs: number): boolean
   return true;
 }
 
+export function isLimited(key: string, limit: number): boolean {
+  const b = buckets.get(key);
+  return !!b && b.resetAt >= Date.now() && b.count >= limit;
+}
+
 export function clientIp(req: Request): string {
   const fwd = req.headers.get("x-forwarded-for");
   return fwd?.split(",")[0].trim() || "unknown";

@@ -144,8 +144,8 @@ async function sendLeadEmail(to: string | undefined, lead: Lead, agencyName?: st
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
-  if (!rateLimit(`analyze:${clientIp(request)}`, 5, 60_000)) {
-    return NextResponse.json({ error: "Too many requests. Please wait a moment." }, { status: 429 });
+  if (!rateLimit(`analyze:${clientIp(request)}`, 10, 10 * 60_000)) {
+    return NextResponse.json({ error: "Too many requests. Please try again later." }, { status: 429 });
   }
   try {
     const body = await request.json();

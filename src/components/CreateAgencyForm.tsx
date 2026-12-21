@@ -104,15 +104,30 @@ export default function CreateAgencyForm() {
         <span className="text-xs text-slate-500">Super-admin only</span>
       </div>
 
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Agency name" required className={inputCls} />
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Login email" required className={inputCls} />
-        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (min 8 chars)" minLength={8} required className={inputCls} />
-        <input value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} placeholder="URL slug (e.g. acme-agency)" required className={inputCls} />
-        <select value={niche} onChange={(e) => setNiche(e.target.value)} className={inputCls}>
-          {NICHES.map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
-        <button type="submit" disabled={submitting} className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-500 disabled:bg-brand-600/50 text-white font-semibold text-sm">
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-end">
+        <div>
+          <label htmlFor="agency-name" className="block text-xs font-medium text-slate-400 mb-1">Agency name</label>
+          <input id="agency-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Acme Digital" required className={inputCls} />
+        </div>
+        <div>
+          <label htmlFor="agency-email" className="block text-xs font-medium text-slate-400 mb-1">Login email</label>
+          <input id="agency-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="admin@acme.com" required className={inputCls} />
+        </div>
+        <div>
+          <label htmlFor="agency-password" className="block text-xs font-medium text-slate-400 mb-1">Password</label>
+          <input id="agency-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Min 8 characters" minLength={8} required className={inputCls} />
+        </div>
+        <div>
+          <label htmlFor="agency-slug" className="block text-xs font-medium text-slate-400 mb-1">URL slug</label>
+          <input id="agency-slug" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} placeholder="acme-agency" required className={inputCls} />
+        </div>
+        <div>
+          <label htmlFor="agency-niche" className="block text-xs font-medium text-slate-400 mb-1">Niche</label>
+          <select id="agency-niche" value={niche} onChange={(e) => setNiche(e.target.value)} className={inputCls}>
+            {NICHES.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </div>
+        <button type="submit" disabled={submitting} className="flex items-center justify-center gap-2 px-4 h-[38px] rounded-lg bg-brand-600 hover:bg-brand-500 disabled:bg-brand-600/50 text-white font-semibold text-sm">
           {submitting ? <><Loader2 className="h-4 w-4 animate-spin" />Creating...</> : "Create Agency"}
         </button>
       </form>
