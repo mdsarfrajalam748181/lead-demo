@@ -276,7 +276,10 @@ export default function LeadTable({ defaultShowSamples = false }: { defaultShowS
                     </td>
                     <td className="px-4 py-3">
                       <div className="max-w-xs">
-                        <p className="text-slate-200 text-xs leading-relaxed">{lead.reply}</p>
+                        <p className="text-slate-300 text-xs leading-relaxed break-words">
+                          <span className="text-slate-500">Message:</span> {lead.message}
+                        </p>
+                        <p className="text-slate-200 text-xs leading-relaxed mt-1">{lead.reply}</p>
                         <p className="text-slate-500 text-xs mt-1 italic">{lead.reason}</p>
                       </div>
                     </td>
@@ -371,7 +374,10 @@ export default function LeadTable({ defaultShowSamples = false }: { defaultShowS
                 <span><span className="text-slate-500">Niche:</span> {lead.niche}</span>
               </div>
               <div className="bg-navy-700/40 rounded-lg p-3">
-                <p className="text-xs text-slate-200 leading-relaxed">{lead.reply}</p>
+                <p className="text-xs text-slate-300 leading-relaxed break-words">
+                  <span className="text-slate-500">Message:</span> {lead.message}
+                </p>
+                <p className="text-xs text-slate-200 leading-relaxed mt-1">{lead.reply}</p>
                 <p className="text-xs text-slate-500 mt-1 italic">{lead.reason}</p>
               </div>
               <div className="flex items-center gap-2">
