@@ -37,6 +37,9 @@ export async function POST(request: Request): Promise<NextResponse> {
         console.error("Agency lookup failed:", dbError);
       }
       if (agency && verifyPassword(inputPassword, agency.passwordHash)) {
+        if (!agency.isActive) {
+          return NextResponse.json({ error: "This account is paused. Please contact support." }, { status: 403 });
+        }
         session = { role: "agency", email: agency.email, agencyId: agency.id };
       }
     }

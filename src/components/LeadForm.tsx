@@ -55,6 +55,7 @@ export default function LeadForm({ agencySlug }: { agencySlug?: string | null })
   const [name, setName] = useState("");
   const [contact, setContact] = useState("");
   const [message, setMessage] = useState("");
+  const [website, setWebsite] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
@@ -82,7 +83,7 @@ export default function LeadForm({ agencySlug }: { agencySlug?: string | null })
       const res = await fetch("/api/analyze-lead", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, contact, message, niche, agencySlug: agencySlug ?? undefined }),
+        body: JSON.stringify({ name, contact, message, niche, website, agencySlug: agencySlug ?? undefined }),
       });
 
       const data = await res.json();
@@ -131,11 +132,6 @@ export default function LeadForm({ agencySlug }: { agencySlug?: string | null })
           <div className="flex items-center gap-2 text-sm text-slate-400">
             <CheckCircle2 className="h-4 w-4 text-hot" />
             AI Analysis Complete
-            {(result as AnalyzeResponse & { _mock?: boolean })._mock && (
-              <span className="ml-2 px-2 py-0.5 rounded text-xs bg-warm-bg text-warm border border-warm-border">
-                Mock Response (no API key)
-              </span>
-            )}
           </div>
 
           <div>
@@ -172,13 +168,10 @@ export default function LeadForm({ agencySlug }: { agencySlug?: string | null })
           </div>
 
           <div>
-            <h3 className="text-sm font-medium text-slate-400 mb-2">
-              Demo: Book Appointment
-              <span className="text-xs text-slate-500 ml-2">(This is a demonstration only)</span>
-            </h3>
+            <h3 className="text-sm font-medium text-slate-400 mb-2">Book Appointment</h3>
             {!appointmentConfirmed ? (
               <div className="space-y-2">
-                <p className="text-xs text-slate-500">Select a time slot to simulate a booking:</p>
+                <p className="text-xs text-slate-500">Select a preferred time slot:</p>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {TIME_SLOTS.map((slot) => (
                     <button
@@ -195,10 +188,10 @@ export default function LeadForm({ agencySlug }: { agencySlug?: string | null })
               <div className="animate-confirm bg-hot-bg border border-hot-border rounded-lg p-4">
                 <div className="flex items-center gap-2 text-hot">
                   <CheckCircle2 className="h-5 w-5" />
-                  <span className="font-medium">Demo-Only Confirmation</span>
+                  <span className="font-medium">Appointment Requested</span>
                 </div>
                 <p className="text-sm text-hot/80 mt-1">
-                  This is a demonstration. No real appointment, SMS, or email was sent.
+                  We&apos;ve noted your preferred time and will confirm shortly.
                 </p>
               </div>
             )}
@@ -216,7 +209,7 @@ export default function LeadForm({ agencySlug }: { agencySlug?: string | null })
   }
 
   return (
-    <div className="bg-navy-800/60 border border-navy-600/50 rounded-xl p-6 space-y-6">
+    <div id="lead-form" className="bg-navy-800/60 border border-navy-600/50 rounded-xl p-6 space-y-6">
       <h2 className="text-xl font-semibold text-white">Lead Enquiry</h2>
 
       <div>
@@ -289,6 +282,19 @@ export default function LeadForm({ agencySlug }: { agencySlug?: string | null })
             rows={4}
             disabled={isSubmitting}
             className="w-full px-3 py-2.5 rounded-lg bg-navy-700/50 border border-navy-600/60 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600/40 focus:border-brand-600/40 disabled:opacity-50 disabled:cursor-not-allowed resize-none"
+          />
+        </div>
+
+        <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+          <label htmlFor="website">Website</label>
+          <input
+            id="website"
+            name="website"
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            value={website}
+            onChange={(e) => setWebsite(e.target.value)}
           />
         </div>
 

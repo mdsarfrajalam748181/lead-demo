@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Building2, Loader2, CheckCircle2 } from "lucide-react";
+import { Building2, Loader2, CheckCircle2, Copy, Check, Pause, Play, Trash2 } from "lucide-react";
 
-type Agency = { id: string; name: string; email: string; slug: string; niche: string };
+type Agency = { id: string; name: string; email: string; slug: string; niche: string; isActive: boolean };
 
 const NICHES = ["Real Estate", "Dental Clinic", "Roofing / Home Services"];
 
@@ -17,6 +17,9 @@ export default function CreateAgencyForm() {
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<Agency | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   async function loadAgencies() {
     const res = await fetch("/api/agencies");
@@ -28,6 +31,42 @@ export default function CreateAgencyForm() {
   useEffect(() => {
     loadAgencies();
   }, []);
+
+  async function copyFormLink(agency: Agency) {
+    const url = `${window.location.origin}/?agency=${agency.slug}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedId(agency.id);
+      setTimeout(() => setCopiedId((id) => (id === agency.id ? null : id)), 1500);
+    } catch {
+      // clipboard unavailable
+    }
+  }
+
+  async function toggleActive(agency: Agency) {
+    setBusyId(agency.id);
+    try {
+      await fetch(`/api/agencies/${agency.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: !agency.isActive }),
+      });
+      await loadAgencies();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleDelete(id: string) {
+    setBusyId(id);
+    try {
+      await fetch(`/api/agencies/${id}`, { method: "DELETE" });
+      setConfirmDeleteId(null);
+      await loadAgencies();
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -89,13 +128,71 @@ export default function CreateAgencyForm() {
       {agencies.length > 0 && (
         <div className="mt-5 border-t border-navy-600/50 pt-4">
           <p className="text-xs font-medium text-slate-400 mb-2">Agencies ({agencies.length})</p>
-          <ul className="space-y-1">
+          <ul className="space-y-2">
             {agencies.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center gap-x-3 text-sm text-slate-300">
+              <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-slate-300 bg-navy-700/20 border border-navy-600/40 rounded-lg px-3 py-2">
                 <span className="text-white font-medium">{a.name}</span>
+                <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
+                  a.isActive
+                    ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                    : "bg-amber-500/10 text-amber-400 border-amber-500/30"
+                }`}>
+                  {a.isActive ? "Active" : "Paused"}
+                </span>
                 <span className="text-slate-500">{a.email}</span>
                 <code className="text-xs text-brand-400">/?agency={a.slug}</code>
                 <span className="text-xs text-slate-500">{a.niche}</span>
+                <span className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
+                  <button
+                    type="button"
+                    onClick={() => copyFormLink(a)}
+                    aria-label={`Copy lead form link for ${a.name}`}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-navy-600/60 text-xs text-slate-300 hover:bg-navy-700/50 hover:text-white transition-colors"
+                  >
+                    {copiedId === a.id ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                    {copiedId === a.id ? "Copied" : "Copy Form Link"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleActive(a)}
+                    disabled={busyId === a.id}
+                    aria-label={a.isActive ? `Pause ${a.name}` : `Activate ${a.name}`}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-navy-600/60 text-xs text-slate-300 hover:bg-navy-700/50 hover:text-white transition-colors disabled:opacity-50"
+                  >
+                    {a.isActive ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                    {a.isActive ? "Pause" : "Activate"}
+                  </button>
+                  {confirmDeleteId === a.id ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(a.id)}
+                        disabled={busyId === a.id}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-red-600 hover:bg-red-500 text-xs text-white font-medium transition-colors disabled:opacity-50"
+                      >
+                        {busyId === a.id ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+                        Confirm Delete
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="px-2 py-1 rounded-md border border-navy-600/60 text-xs text-slate-300 hover:bg-navy-700/50"
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(a.id)}
+                      aria-label={`Delete ${a.name}`}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-red-500/30 text-xs text-red-400 hover:bg-red-500/10 transition-colors"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      Delete
+                    </button>
+                  )}
+                </span>
               </li>
             ))}
           </ul>

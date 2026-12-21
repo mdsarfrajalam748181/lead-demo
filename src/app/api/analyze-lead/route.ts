@@ -98,12 +98,63 @@ Return ONLY the JSON object, nothing else.`;
   return parsed as AnalyzeResponse;
 }
 
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+}
+
+async function sendLeadEmail(to: string | undefined, lead: Lead, agencyName?: string): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey || !to) return;
+  const from = process.env.RESEND_FROM_EMAIL || "onboarding@resend.dev";
+  const color = lead.status === "HOT" ? "#10b981" : lead.status === "WARM" ? "#f59e0b" : "#64748b";
+  const html = `
+    <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#111827">
+      <h2 style="margin:0 0 4px">New ${escapeHtml(lead.status)} Lead${agencyName ? ` — ${escapeHtml(agencyName)}` : ""}</h2>
+      <p style="margin:0 0 16px;color:#6b7280;font-size:13px">A new enquiry was just submitted through your lead form.</p>
+      <table style="width:100%;border-collapse:collapse;font-size:14px">
+        <tr><td style="padding:6px 0;color:#6b7280;width:110px">Name</td><td style="padding:6px 0"><strong>${escapeHtml(lead.name)}</strong></td></tr>
+        <tr><td style="padding:6px 0;color:#6b7280">Contact</td><td style="padding:6px 0">${escapeHtml(lead.contact)}</td></tr>
+        <tr><td style="padding:6px 0;color:#6b7280">Niche</td><td style="padding:6px 0">${escapeHtml(lead.niche)}</td></tr>
+        <tr><td style="padding:6px 0;color:#6b7280">Status</td><td style="padding:6px 0"><span style="background:${color};color:#fff;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600">${escapeHtml(lead.status)}</span></td></tr>
+        <tr><td style="padding:6px 0;color:#6b7280">Message</td><td style="padding:6px 0">${escapeHtml(lead.message)}</td></tr>
+        <tr><td style="padding:6px 0;color:#6b7280">AI Summary</td><td style="padding:6px 0">${escapeHtml(lead.reason)}</td></tr>
+      </table>
+      <div style="margin-top:16px;padding:12px;background:#f3f4f6;border-radius:8px;font-size:14px">
+        <strong>Drafted reply:</strong><br/>${escapeHtml(lead.reply)}
+      </div>
+      <div style="margin-top:12px;padding:12px;background:#f3f4f6;border-radius:8px;font-size:14px">
+        <strong>Follow-up draft:</strong><br/>${escapeHtml(lead.followupDraft)}
+      </div>
+    </div>`;
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from,
+        to: [to],
+        subject: `New ${lead.status} lead: ${lead.name} (${lead.niche})`,
+        html,
+      }),
+    });
+    if (!res.ok) console.error("Resend email failed:", res.status, await res.text());
+  } catch (error) {
+    console.error("Resend email error:", error);
+  }
+}
+
 export async function POST(request: Request): Promise<NextResponse> {
   if (!rateLimit(`analyze:${clientIp(request)}`, 5, 60_000)) {
     return NextResponse.json({ error: "Too many requests. Please wait a moment." }, { status: 429 });
   }
   try {
     const body = await request.json();
+    if (typeof (body as { website?: unknown }).website === "string" && (body as { website: string }).website.trim() !== "") {
+      return NextResponse.json(
+        { reply: "Thank you for your enquiry.", status: "COLD", reason: "Received.", followupDraft: "" },
+        { status: 200 }
+      );
+    }
     const { name, contact, message, niche } = validateInput(body);
     const agencySlug = typeof (body as { agencySlug?: unknown }).agencySlug === "string"
       ? (body as { agencySlug: string }).agencySlug.trim().toLowerCase()
@@ -132,15 +183,24 @@ export async function POST(request: Request): Promise<NextResponse> {
       createdAt: new Date().toISOString(),
     };
     let agencyId: string | null = null;
+    let agencyEmail: string | undefined = process.env.ADMIN_EMAIL;
+    let agencyName: string | undefined;
     if (agencySlug) {
       try {
-        agencyId = (await findAgencyBySlug(agencySlug))?.id ?? null;
+        const agency = await findAgencyBySlug(agencySlug);
+        if (agency && !agency.isActive) {
+          return NextResponse.json({ error: "This lead form is temporarily unavailable." }, { status: 403 });
+        }
+        agencyId = agency?.id ?? null;
+        agencyEmail = agency?.email;
+        agencyName = agency?.name;
       } catch (dbError) {
         console.error("Agency lookup failed:", dbError);
       }
     }
     try {
       await createLead(lead, agencyId);
+      await sendLeadEmail(agencyEmail, lead, agencyName);
     } catch (dbError) {
       console.error("Failed to persist lead:", dbError);
     }

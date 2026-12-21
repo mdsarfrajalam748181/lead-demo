@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { deleteLead, updateLead } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
+import type { PipelineStatus } from "@/types";
+
+const PIPELINE_STATUSES: PipelineStatus[] = ["New", "Contacted", "Booked", "Won", "Lost"];
 
 export async function PATCH(
   request: Request,
@@ -12,12 +15,20 @@ export async function PATCH(
   }
   try {
     const { id } = await params;
-    const body = (await request.json()) as { appointmentSlot?: string | null; appointmentStatus?: string | null };
+    const body = (await request.json()) as {
+      appointmentSlot?: string | null;
+      appointmentStatus?: string | null;
+      pipelineStatus?: unknown;
+    };
+    if (body.pipelineStatus !== undefined && !PIPELINE_STATUSES.includes(body.pipelineStatus as PipelineStatus)) {
+      return NextResponse.json({ error: "Invalid pipeline status" }, { status: 400 });
+    }
     await updateLead(
       id,
       {
         appointmentSlot: typeof body.appointmentSlot === "string" || body.appointmentSlot === null ? body.appointmentSlot : undefined,
         appointmentStatus: typeof body.appointmentStatus === "string" || body.appointmentStatus === null ? body.appointmentStatus : undefined,
+        pipelineStatus: body.pipelineStatus as PipelineStatus | undefined,
       },
       session.role === "super-admin" ? undefined : session.agencyId!
     );

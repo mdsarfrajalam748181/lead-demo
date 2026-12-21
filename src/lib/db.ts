@@ -1,6 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import { randomUUID } from "node:crypto";
-import type { Lead } from "@/types";
+import type { Lead, PipelineStatus } from "@/types";
 
 const sql = neon(process.env.DATABASE_URL ?? "postgres://localhost/db");
 
@@ -16,6 +16,7 @@ type Row = {
   followup_draft: string;
   appointment_slot: string | null;
   appointment_status: string | null;
+  pipeline_status: string;
   created_at: string;
 };
 
@@ -25,6 +26,7 @@ export type Agency = {
   email: string;
   slug: string;
   niche: string;
+  isActive: boolean;
   createdAt: string;
 };
 
@@ -35,6 +37,7 @@ type AgencyRow = {
   password_hash?: string;
   slug: string;
   niche: string;
+  is_active: boolean;
   created_at: string;
 };
 
@@ -51,6 +54,7 @@ function toLead(r: Row): Lead {
     followupDraft: r.followup_draft,
     appointmentSlot: r.appointment_slot,
     appointmentStatus: r.appointment_status,
+    pipelineStatus: r.pipeline_status as PipelineStatus,
     createdAt: new Date(r.created_at).toISOString(),
   };
 }
@@ -62,6 +66,7 @@ function toAgency(r: AgencyRow): Agency {
     email: r.email,
     slug: r.slug,
     niche: r.niche,
+    isActive: r.is_active,
     createdAt: new Date(r.created_at).toISOString(),
   };
 }
@@ -90,28 +95,30 @@ export async function deleteLead(id: string, agencyId?: string): Promise<void> {
 
 export async function updateLead(
   id: string,
-  fields: { appointmentSlot?: string | null; appointmentStatus?: string | null },
+  fields: { appointmentSlot?: string | null; appointmentStatus?: string | null; pipelineStatus?: PipelineStatus },
   agencyId?: string
 ): Promise<void> {
   if (agencyId) {
     await sql`
       UPDATE leads
       SET appointment_slot = COALESCE(${fields.appointmentSlot ?? null}, appointment_slot),
-          appointment_status = COALESCE(${fields.appointmentStatus ?? null}, appointment_status)
+          appointment_status = COALESCE(${fields.appointmentStatus ?? null}, appointment_status),
+          pipeline_status = COALESCE(${fields.pipelineStatus ?? null}, pipeline_status)
       WHERE id = ${id} AND agency_id = ${agencyId}
     `;
   } else {
     await sql`
       UPDATE leads
       SET appointment_slot = COALESCE(${fields.appointmentSlot ?? null}, appointment_slot),
-          appointment_status = COALESCE(${fields.appointmentStatus ?? null}, appointment_status)
+          appointment_status = COALESCE(${fields.appointmentStatus ?? null}, appointment_status),
+          pipeline_status = COALESCE(${fields.pipelineStatus ?? null}, pipeline_status)
       WHERE id = ${id}
     `;
   }
 }
 
 export async function listAgencies(): Promise<Agency[]> {
-  const rows = (await sql`SELECT id, name, email, slug, niche, created_at FROM agencies ORDER BY created_at DESC`) as AgencyRow[];
+  const rows = (await sql`SELECT id, name, email, slug, niche, is_active, created_at FROM agencies ORDER BY created_at DESC`) as AgencyRow[];
   return rows.map(toAgency);
 }
 
@@ -122,7 +129,7 @@ export async function findAgencyByEmail(email: string): Promise<(Agency & { pass
 }
 
 export async function findAgencyBySlug(slug: string): Promise<Agency | null> {
-  const rows = (await sql`SELECT id, name, email, slug, niche, created_at FROM agencies WHERE slug = ${slug} LIMIT 1`) as AgencyRow[];
+  const rows = (await sql`SELECT id, name, email, slug, niche, is_active, created_at FROM agencies WHERE slug = ${slug} LIMIT 1`) as AgencyRow[];
   return rows[0] ? toAgency(rows[0]) : null;
 }
 
@@ -137,7 +144,15 @@ export async function createAgency(input: {
   const rows = (await sql`
     INSERT INTO agencies (id, name, email, password_hash, slug, niche)
     VALUES (${id}, ${input.name}, ${input.email}, ${input.passwordHash}, ${input.slug}, ${input.niche})
-    RETURNING id, name, email, slug, niche, created_at
+    RETURNING id, name, email, slug, niche, is_active, created_at
   `) as AgencyRow[];
   return toAgency(rows[0]);
+}
+
+export async function setAgencyActive(id: string, isActive: boolean): Promise<void> {
+  await sql`UPDATE agencies SET is_active = ${isActive} WHERE id = ${id}`;
+}
+
+export async function deleteAgency(id: string): Promise<void> {
+  await sql`DELETE FROM agencies WHERE id = ${id}`;
 }

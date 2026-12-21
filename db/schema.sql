@@ -5,8 +5,11 @@ CREATE TABLE IF NOT EXISTS agencies (
   password_hash TEXT NOT NULL,
   slug TEXT NOT NULL UNIQUE,
   niche TEXT NOT NULL,
+  is_active BOOLEAN NOT NULL DEFAULT true,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+ALTER TABLE agencies ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT true;
 
 CREATE TABLE IF NOT EXISTS leads (
   id TEXT PRIMARY KEY,
@@ -21,10 +24,12 @@ CREATE TABLE IF NOT EXISTS leads (
   appointment_slot TEXT,
   appointment_status TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  agency_id TEXT REFERENCES agencies(id) ON DELETE SET NULL
+  agency_id TEXT REFERENCES agencies(id) ON DELETE SET NULL,
+  pipeline_status TEXT NOT NULL DEFAULT 'New'
 );
 
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS agency_id TEXT REFERENCES agencies(id) ON DELETE SET NULL;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS pipeline_status TEXT NOT NULL DEFAULT 'New';
 
 CREATE INDEX IF NOT EXISTS leads_created_at_idx ON leads (created_at DESC);
 CREATE INDEX IF NOT EXISTS leads_agency_id_idx ON leads (agency_id);

@@ -1,7 +1,37 @@
+import type { Metadata } from "next";
 import LeadForm from "@/components/LeadForm";
 import { Sparkles } from "lucide-react";
 
 export const dynamic = "force-dynamic";
+
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://example.com";
+const bookingUrl = process.env.NEXT_PUBLIC_BOOKING_URL || "#lead-form";
+
+export const metadata: Metadata = {
+  title: { absolute: "AI Lead Conversion System — Never Miss a Hot Lead Again" },
+  description:
+    "Capture every enquiry, let AI score HOT/WARM/COLD in seconds, and send instant follow-ups. Built for real estate, dental, and home-service agencies.",
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: "AI Lead Conversion System — Never Miss a Hot Lead Again",
+    description:
+      "Capture every enquiry, let AI score HOT/WARM/COLD in seconds, and send instant follow-ups.",
+    type: "website",
+    url: "/",
+  },
+};
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "AI Lead Conversion System",
+  applicationCategory: "BusinessApplication",
+  operatingSystem: "Web",
+  url: siteUrl,
+  description:
+    "AI-powered lead qualification that scores enquiries as HOT, WARM, or COLD and drafts personalised replies instantly.",
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+};
 
 export default async function HomePage({
   searchParams,
@@ -11,6 +41,10 @@ export default async function HomePage({
   const { agency } = await searchParams;
   return (
     <div className="min-h-[calc(100vh-3.5rem)]">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       {/* Hero Section */}
       <section className="relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-b from-indigo-500/5 to-transparent" />
@@ -20,13 +54,27 @@ export default async function HomePage({
             <span className="text-sm font-medium text-brand-400">AI-Powered Lead Qualification</span>
           </div>
           <h1 className="text-4xl sm:text-5xl font-bold text-white mb-4 leading-tight">
-            Turn Enquiries Into
+            Turn Every Enquiry Into
             <span className="bg-gradient-to-r from-blue-400 to-emerald-400 bg-clip-text text-transparent"> Qualified Leads</span>
           </h1>
           <p className="text-lg text-slate-400 max-w-2xl leading-relaxed">
-            See how AI instantly analyses incoming enquiries, classifies lead quality, and drafts
-            personalised follow-ups in seconds.
+            Capture every enquiry, let AI score HOT / WARM / COLD in seconds, and send instant
+            follow-ups — so no high-intent lead ever slips through.
           </p>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <a
+              href="#lead-form"
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-brand-600 hover:bg-brand-500 text-white font-semibold text-sm shadow-lg shadow-brand-600/20 transition-colors"
+            >
+              Get Started
+            </a>
+            <a
+              href={bookingUrl}
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-lg border border-navy-600/60 text-slate-200 hover:bg-navy-700/50 font-semibold text-sm transition-colors"
+            >
+              Book a Call
+            </a>
+          </div>
         </div>
       </section>
 

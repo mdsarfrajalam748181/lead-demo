@@ -1,3 +1,5 @@
+export type PipelineStatus = "New" | "Contacted" | "Booked" | "Won" | "Lost";
+
 export interface Lead {
   id: string;
   name: string;
@@ -10,6 +12,7 @@ export interface Lead {
   followupDraft: string;
   appointmentSlot: string | null;
   appointmentStatus: string | null;
+  pipelineStatus?: PipelineStatus;
   createdAt: string;
 }
 
