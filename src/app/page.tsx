@@ -109,6 +109,13 @@ export default async function HomePage({
             Capture every enquiry, let AI score HOT / WARM / COLD in seconds, and send instant
             follow-ups — so no high-intent lead ever slips through.
           </p>
+          <p className="mt-3 text-sm text-slate-500">
+            Built for Real Estate, Dental Clinics, and Roofing / Home Services — with instant
+            appointment booking.
+          </p>
+          <p className="mt-2 text-sm text-brand-300">
+            Custom-branded setup starting at <strong className="text-brand-200">$49/mo</strong> — free 1-week test for your business.
+          </p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <a
               href="#lead-form"
@@ -131,6 +138,9 @@ export default async function HomePage({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2">
             <LeadForm agencySlug={agency ?? null} />
+            <p className="mt-3 text-xs text-slate-500">
+              Please do not submit sensitive medical details (for dental enquiries).
+            </p>
           </div>
 
           {/* Sidebar Info */}
