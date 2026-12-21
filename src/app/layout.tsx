@@ -33,13 +33,11 @@ export const metadata: Metadata = {
     title: SITE_TITLE,
     description,
     siteName: SITE_NAME,
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Sarfaraz Leads — AI lead conversion and automated lead capture" }],
   },
   twitter: {
     card: "summary_large_image",
     title: SITE_TITLE,
     description,
-    images: ["/og.png"],
   },
 };
 
