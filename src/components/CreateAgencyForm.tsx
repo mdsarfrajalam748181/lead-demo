@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Building2, Loader2, CheckCircle2, Copy, Check, Pause, Play, Trash2 } from "lucide-react";
+import { Building2, Loader2, CheckCircle2, Copy, Check, Pause, Play, Trash2, KeyRound } from "lucide-react";
 
-type Agency = { id: string; name: string; email: string; slug: string; niche: string; isActive: boolean };
+type Agency = { id: string; name: string; email: string; slug: string; niche: string; isActive: boolean; bookingUrl?: string | null; logoUrl?: string | null };
 
 const NICHES = ["Real Estate", "Dental Clinic", "Roofing / Home Services"];
 
@@ -20,6 +20,10 @@ export default function CreateAgencyForm() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [resetId, setResetId] = useState<string | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [bookingUrl, setBookingUrl] = useState("");
+  const [logoUrl, setLogoUrl] = useState("");
 
   async function loadAgencies() {
     const res = await fetch("/api/agencies");
@@ -68,6 +72,27 @@ export default function CreateAgencyForm() {
     }
   }
 
+  async function handleResetPassword(id: string) {
+    setBusyId(id);
+    try {
+      const res = await fetch(`/api/agencies/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ newPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to reset password");
+      } else {
+        setError(null);
+        setResetId(null);
+        setNewPassword("");
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -77,14 +102,14 @@ export default function CreateAgencyForm() {
       const res = await fetch("/api/agencies", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password, slug, niche }),
+        body: JSON.stringify({ name, email, password, slug, niche, bookingUrl: bookingUrl || undefined, logoUrl: logoUrl || undefined }),
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "Failed to create agency");
       } else {
         setCreated(data.agency);
-        setName(""); setEmail(""); setPassword(""); setSlug("");
+        setName(""); setEmail(""); setPassword(""); setSlug(""); setBookingUrl(""); setLogoUrl("");
         loadAgencies();
       }
     } catch {
@@ -126,6 +151,14 @@ export default function CreateAgencyForm() {
           <select id="agency-niche" value={niche} onChange={(e) => setNiche(e.target.value)} className={inputCls}>
             {NICHES.map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
+        </div>
+        <div>
+          <label htmlFor="agency-booking-url" className="block text-xs font-medium text-slate-400 mb-1">Booking URL <span className="text-slate-500">(optional)</span></label>
+          <input id="agency-booking-url" type="url" value={bookingUrl} onChange={(e) => setBookingUrl(e.target.value)} placeholder="https://cal.com/acme" className={inputCls} />
+        </div>
+        <div>
+          <label htmlFor="agency-logo-url" className="block text-xs font-medium text-slate-400 mb-1">Logo URL <span className="text-slate-500">(optional)</span></label>
+          <input id="agency-logo-url" type="url" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} placeholder="https://.../logo.png" className={inputCls} />
         </div>
         <button type="submit" disabled={submitting} className="flex items-center justify-center gap-2 px-4 h-[38px] rounded-lg bg-brand-600 hover:bg-brand-500 disabled:bg-brand-600/50 text-white font-semibold text-sm">
           {submitting ? <><Loader2 className="h-4 w-4 animate-spin" />Creating...</> : "Create Agency"}
@@ -197,15 +230,56 @@ export default function CreateAgencyForm() {
                       </button>
                     </>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteId(a.id)}
-                      aria-label={`Delete ${a.name}`}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-red-500/30 text-xs text-red-400 hover:bg-red-500/10 transition-colors"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                      Delete
-                    </button>
+                    <>
+                      {resetId === a.id ? (
+                        <>
+                          <input
+                            type="password"
+                            value={newPassword}
+                            onChange={(e) => setNewPassword(e.target.value)}
+                            placeholder="New password (min 8)"
+                            minLength={8}
+                            aria-label={`New password for ${a.name}`}
+                            className="w-36 px-2 py-1 rounded-md bg-navy-700/40 border border-navy-600/60 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-600/40"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleResetPassword(a.id)}
+                            disabled={busyId === a.id || newPassword.length < 8}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-brand-600 hover:bg-brand-500 text-xs text-white font-medium transition-colors disabled:opacity-50"
+                          >
+                            {busyId === a.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <KeyRound className="h-3 w-3" />}
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => { setResetId(null); setNewPassword(""); }}
+                            className="px-2 py-1 rounded-md border border-navy-600/60 text-xs text-slate-300 hover:bg-navy-700/50"
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setResetId(a.id)}
+                          aria-label={`Reset password for ${a.name}`}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-navy-600/60 text-xs text-slate-300 hover:bg-navy-700/50 hover:text-white transition-colors"
+                        >
+                          <KeyRound className="h-3 w-3" />
+                          Reset Password
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(a.id)}
+                        aria-label={`Delete ${a.name}`}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-red-500/30 text-xs text-red-400 hover:bg-red-500/10 transition-colors"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        Delete
+                      </button>
+                    </>
                   )}
                 </span>
               </li>

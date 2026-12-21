@@ -14,23 +14,32 @@ type AuthState = { authenticated: boolean; email?: string; role?: string };
 
 function BrandName() {
   const searchParams = useSearchParams();
-  const [brand, setBrand] = useState("AI Lead Conversion");
+  const [brand, setBrand] = useState<{ name: string; logoUrl: string | null }>({ name: "AI Lead Conversion", logoUrl: null });
 
   useEffect(() => {
     const slug = searchParams.get("agency");
     if (!slug) {
-      setBrand("AI Lead Conversion");
+      setBrand({ name: "AI Lead Conversion", logoUrl: null });
       return;
     }
     fetch(`/api/agency-brand?slug=${encodeURIComponent(slug)}`)
       .then((res) => res.json())
-      .then((data) => { if (data.name) setBrand(data.name); })
+      .then((data) => setBrand({
+        name: typeof data.name === "string" && data.name ? data.name : "AI Lead Conversion",
+        logoUrl: typeof data.logoUrl === "string" && data.logoUrl ? data.logoUrl : null,
+      }))
       .catch(() => {});
   }, [searchParams]);
 
   return (
-    <span className="hidden lg:inline text-sm text-slate-400 mx-2 truncate">
-      &middot; Powered by {brand}
+    <span className="flex items-center gap-2 min-w-0">
+      {brand.logoUrl && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={brand.logoUrl} alt={brand.name} className="h-6 w-6 rounded object-contain bg-white/5 shrink-0" />
+      )}
+      <span className="hidden lg:inline text-sm text-slate-400 truncate">
+        &middot; Powered by {brand.name}
+      </span>
     </span>
   );
 }

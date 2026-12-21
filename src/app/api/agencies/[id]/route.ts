@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { setAgencyActive, deleteAgency } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { setAgencyActive, setAgencyPassword, deleteAgency } from "@/lib/db";
+import { hashPassword, requireAdmin } from "@/lib/auth";
 
 export async function PATCH(
   request: Request,
@@ -12,11 +12,20 @@ export async function PATCH(
   }
   try {
     const { id } = await params;
-    const body = (await request.json()) as { isActive?: unknown };
-    if (typeof body.isActive !== "boolean") {
-      return NextResponse.json({ error: "isActive boolean is required" }, { status: 400 });
+    const body = (await request.json()) as { isActive?: unknown; newPassword?: unknown };
+    const hasActive = body.isActive !== undefined;
+    const hasPassword = body.newPassword !== undefined;
+    if (!hasActive && !hasPassword) {
+      return NextResponse.json({ error: "Provide isActive or newPassword" }, { status: 400 });
     }
-    await setAgencyActive(id, body.isActive);
+    if (hasActive && typeof body.isActive !== "boolean") {
+      return NextResponse.json({ error: "isActive must be a boolean" }, { status: 400 });
+    }
+    if (hasPassword && (typeof body.newPassword !== "string" || body.newPassword.length < 8)) {
+      return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 });
+    }
+    if (hasActive) await setAgencyActive(id, body.isActive as boolean);
+    if (hasPassword) await setAgencyPassword(id, hashPassword(body.newPassword as string));
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("Failed to update agency:", error);

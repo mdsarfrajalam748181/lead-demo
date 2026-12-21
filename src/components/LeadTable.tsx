@@ -135,6 +135,11 @@ export default function LeadTable({ defaultShowSamples = false }: { defaultShowS
     { label: "COLD", value: scopedLeads.filter((l) => l.status === "COLD").length, cls: "text-sky-400" },
   ];
 
+  const bookedOrWon = scopedLeads.filter((l) => l.pipelineStatus === "Booked" || l.pipelineStatus === "Won").length;
+  const conversionRate = scopedLeads.length > 0 ? Math.round((bookedOrWon / scopedLeads.length) * 100) : 0;
+  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const last7Days = scopedLeads.filter((l) => new Date(l.createdAt).getTime() >= weekAgo).length;
+
   const pipelineSelectCls = "px-2 py-1 rounded-md bg-navy-700/40 border border-navy-600/60 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-600/40 disabled:opacity-50";
 
   return (
@@ -147,6 +152,18 @@ export default function LeadTable({ defaultShowSamples = false }: { defaultShowS
             <p className={`mt-1 text-2xl font-bold ${k.cls}`}>{k.value}</p>
           </div>
         ))}
+      </div>
+
+      {/* Conversion analytics bar */}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-xs text-slate-400 -mt-3" aria-label="Conversion analytics">
+        <span>
+          Conversion Rate (Booked + Won):{" "}
+          <strong className="text-emerald-400">{conversionRate}%</strong>
+        </span>
+        <span>
+          Leads (Last 7 Days):{" "}
+          <strong className="text-white">{last7Days}</strong>
+        </span>
       </div>
 
       {/* Header + Filters */}

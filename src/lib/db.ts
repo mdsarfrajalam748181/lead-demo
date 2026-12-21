@@ -15,6 +15,7 @@ type Row = {
   reply: string;
   followup_draft: string;
   appointment_slot: string | null;
+  appointment_at: string | null;
   appointment_status: string | null;
   pipeline_status: string;
   created_at: string;
@@ -27,6 +28,8 @@ export type Agency = {
   slug: string;
   niche: string;
   isActive: boolean;
+  bookingUrl: string | null;
+  logoUrl: string | null;
   createdAt: string;
 };
 
@@ -38,6 +41,8 @@ type AgencyRow = {
   slug: string;
   niche: string;
   is_active: boolean;
+  booking_url: string | null;
+  logo_url: string | null;
   created_at: string;
 };
 
@@ -53,6 +58,7 @@ function toLead(r: Row): Lead {
     reply: r.reply,
     followupDraft: r.followup_draft,
     appointmentSlot: r.appointment_slot,
+    appointmentAt: r.appointment_at ? new Date(r.appointment_at).toISOString() : null,
     appointmentStatus: r.appointment_status,
     pipelineStatus: r.pipeline_status as PipelineStatus,
     createdAt: new Date(r.created_at).toISOString(),
@@ -67,6 +73,8 @@ function toAgency(r: AgencyRow): Agency {
     slug: r.slug,
     niche: r.niche,
     isActive: r.is_active,
+    bookingUrl: r.booking_url,
+    logoUrl: r.logo_url,
     createdAt: new Date(r.created_at).toISOString(),
   };
 }
@@ -83,6 +91,19 @@ export async function createLead(lead: Lead, agencyId: string | null): Promise<v
     INSERT INTO leads (id, name, contact, niche, message, status, reason, reply, followup_draft, appointment_slot, appointment_status, created_at, agency_id)
     VALUES (${lead.id}, ${lead.name}, ${lead.contact}, ${lead.niche}, ${lead.message}, ${lead.status}, ${lead.reason}, ${lead.reply}, ${lead.followupDraft}, ${lead.appointmentSlot}, ${lead.appointmentStatus}, ${lead.createdAt}, ${agencyId})
   `;
+}
+
+export async function bookLead(id: string, slot: string, appointmentAt: string): Promise<boolean> {
+  const rows = (await sql`
+    UPDATE leads
+    SET appointment_slot = ${slot},
+        appointment_at = ${appointmentAt},
+        appointment_status = 'confirmed',
+        pipeline_status = 'Booked'
+    WHERE id = ${id}
+    RETURNING id
+  `) as { id: string }[];
+  return rows.length > 0;
 }
 
 export async function deleteLead(id: string, agencyId?: string): Promise<void> {
@@ -118,7 +139,7 @@ export async function updateLead(
 }
 
 export async function listAgencies(): Promise<Agency[]> {
-  const rows = (await sql`SELECT id, name, email, slug, niche, is_active, created_at FROM agencies ORDER BY created_at DESC`) as AgencyRow[];
+  const rows = (await sql`SELECT id, name, email, slug, niche, is_active, booking_url, logo_url, created_at FROM agencies ORDER BY created_at DESC`) as AgencyRow[];
   return rows.map(toAgency);
 }
 
@@ -129,7 +150,7 @@ export async function findAgencyByEmail(email: string): Promise<(Agency & { pass
 }
 
 export async function findAgencyBySlug(slug: string): Promise<Agency | null> {
-  const rows = (await sql`SELECT id, name, email, slug, niche, is_active, created_at FROM agencies WHERE slug = ${slug} LIMIT 1`) as AgencyRow[];
+  const rows = (await sql`SELECT id, name, email, slug, niche, is_active, booking_url, logo_url, created_at FROM agencies WHERE slug = ${slug} LIMIT 1`) as AgencyRow[];
   return rows[0] ? toAgency(rows[0]) : null;
 }
 
@@ -139,18 +160,24 @@ export async function createAgency(input: {
   passwordHash: string;
   slug: string;
   niche: string;
+  bookingUrl: string | null;
+  logoUrl: string | null;
 }): Promise<Agency> {
   const id = randomUUID();
   const rows = (await sql`
-    INSERT INTO agencies (id, name, email, password_hash, slug, niche)
-    VALUES (${id}, ${input.name}, ${input.email}, ${input.passwordHash}, ${input.slug}, ${input.niche})
-    RETURNING id, name, email, slug, niche, is_active, created_at
+    INSERT INTO agencies (id, name, email, password_hash, slug, niche, booking_url, logo_url)
+    VALUES (${id}, ${input.name}, ${input.email}, ${input.passwordHash}, ${input.slug}, ${input.niche}, ${input.bookingUrl}, ${input.logoUrl})
+    RETURNING id, name, email, slug, niche, is_active, booking_url, logo_url, created_at
   `) as AgencyRow[];
   return toAgency(rows[0]);
 }
 
 export async function setAgencyActive(id: string, isActive: boolean): Promise<void> {
   await sql`UPDATE agencies SET is_active = ${isActive} WHERE id = ${id}`;
+}
+
+export async function setAgencyPassword(id: string, passwordHash: string): Promise<void> {
+  await sql`UPDATE agencies SET password_hash = ${passwordHash} WHERE id = ${id}`;
 }
 
 export async function deleteAgency(id: string): Promise<void> {

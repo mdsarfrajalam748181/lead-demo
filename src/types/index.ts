@@ -11,6 +11,7 @@ export interface Lead {
   reply: string;
   followupDraft: string;
   appointmentSlot: string | null;
+  appointmentAt?: string | null;
   appointmentStatus: string | null;
   pipelineStatus?: PipelineStatus;
   createdAt: string;
@@ -21,4 +22,6 @@ export interface AnalyzeResponse {
   status: "HOT" | "WARM" | "COLD";
   reason: string;
   followupDraft: string;
+  leadId?: string | null;
+  bookingUrl?: string | null;
 }

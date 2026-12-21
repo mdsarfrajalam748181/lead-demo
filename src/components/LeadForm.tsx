@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Loader2, Send, AlertTriangle, CheckCircle2, Copy, Check } from "lucide-react";
+import { Loader2, Send, AlertTriangle, CheckCircle2, Copy, Check, ShieldCheck } from "lucide-react";
 import type { AnalyzeResponse } from "@/types";
 
 const NICHES = ["Real Estate", "Dental Clinic", "Roofing / Home Services"] as const;
@@ -59,6 +59,11 @@ export default function LeadForm({ agencySlug }: { agencySlug?: string | null })
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
+  const [leadId, setLeadId] = useState<string | null>(null);
+  const [bookingUrl, setBookingUrl] = useState<string | null>(null);
+  const [bookedSlot, setBookedSlot] = useState<string | null>(null);
+  const [booking, setBooking] = useState(false);
+  const [bookingError, setBookingError] = useState<string | null>(null);
   const [appointmentConfirmed, setAppointmentConfirmed] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -93,6 +98,8 @@ export default function LeadForm({ agencySlug }: { agencySlug?: string | null })
       }
 
       setResult(data);
+      setLeadId(typeof data.leadId === "string" ? data.leadId : null);
+      setBookingUrl(typeof data.bookingUrl === "string" ? data.bookingUrl : null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
     } finally {
@@ -100,12 +107,33 @@ export default function LeadForm({ agencySlug }: { agencySlug?: string | null })
     }
   }
 
-  function handleBookAppointment() {
-    setAppointmentConfirmed(true);
+  async function handleBookAppointment(slot: string) {
+    if (!leadId) {
+      setBookingError("Booking is unavailable for this enquiry. Please contact us directly.");
+      return;
+    }
+    setBooking(true);
+    setBookingError(null);
+    try {
+      const res = await fetch(`/api/leads/${leadId}/book`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slot }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not book this slot. Please try again.");
+      setBookedSlot(slot);
+      setAppointmentConfirmed(true);
+    } catch (err) {
+      setBookingError(err instanceof Error ? err.message : "Could not book this slot. Please try again.");
+    } finally {
+      setBooking(false);
+    }
   }
 
   function resetForm() {
     setResult(null); setAppointmentConfirmed(false); setError(null);
+    setLeadId(null); setBookingUrl(null); setBookedSlot(null); setBookingError(null);
     setName(""); setContact(""); setMessage(""); setCopied(false);
   }
   function handleCopy(text: string) {
@@ -168,7 +196,19 @@ export default function LeadForm({ agencySlug }: { agencySlug?: string | null })
           </div>
 
           <div>
-            <h3 className="text-sm font-medium text-slate-400 mb-2">Book Appointment</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <h3 className="text-sm font-medium text-slate-400">Book Appointment</h3>
+              {bookingUrl && (
+                <a
+                  href={bookingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-brand-400 hover:text-brand-300 underline underline-offset-2"
+                >
+                  Open booking calendar
+                </a>
+              )}
+            </div>
             {!appointmentConfirmed ? (
               <div className="space-y-2">
                 <p className="text-xs text-slate-500">Select a preferred time slot:</p>
@@ -176,22 +216,24 @@ export default function LeadForm({ agencySlug }: { agencySlug?: string | null })
                   {TIME_SLOTS.map((slot) => (
                     <button
                       key={slot}
-                      onClick={handleBookAppointment}
-                      className="animate-confirm px-3 py-2 rounded-lg text-sm border border-navy-600/60 text-slate-300 hover:bg-navy-700/50 hover:border-brand-600/40"
+                      disabled={booking}
+                      onClick={() => handleBookAppointment(slot)}
+                      className="animate-confirm px-3 py-2 rounded-lg text-sm border border-navy-600/60 text-slate-300 hover:bg-navy-700/50 hover:border-brand-600/40 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {slot}
                     </button>
                   ))}
                 </div>
+                {bookingError && <p className="text-xs text-red-400">{bookingError}</p>}
               </div>
             ) : (
               <div className="animate-confirm bg-hot-bg border border-hot-border rounded-lg p-4">
                 <div className="flex items-center gap-2 text-hot">
                   <CheckCircle2 className="h-5 w-5" />
-                  <span className="font-medium">Appointment Requested</span>
+                  <span className="font-medium">Appointment Booked{bookedSlot ? ` — ${bookedSlot}` : ""}</span>
                 </div>
                 <p className="text-sm text-hot/80 mt-1">
-                  We&apos;ve noted your preferred time and will confirm shortly.
+                  We&apos;ve saved your preferred time and will confirm shortly.
                 </p>
               </div>
             )}
@@ -324,10 +366,10 @@ export default function LeadForm({ agencySlug }: { agencySlug?: string | null })
         </button>
       </form>
 
-      <div className="flex items-start gap-2 p-3 rounded-lg bg-warm-bg border border-warm-border">
-        <AlertTriangle className="h-4 w-4 text-warm mt-0.5 flex-shrink-0" />
-        <p className="text-xs text-amber-300/80 leading-relaxed">
-          <strong>Privacy Notice:</strong> Your enquiry is securely processed by our AI assistant
+      <div className="flex items-start gap-2.5 p-3 rounded-lg bg-slate-900/60 border border-slate-700/70">
+        <ShieldCheck className="h-4 w-4 text-emerald-400/80 mt-0.5 flex-shrink-0" />
+        <p className="text-xs text-slate-300 leading-relaxed">
+          <strong className="font-medium text-slate-200">Privacy Notice:</strong> Your enquiry is securely processed by our AI assistant
           and shared only with this agency to respond to your request.
         </p>
       </div>

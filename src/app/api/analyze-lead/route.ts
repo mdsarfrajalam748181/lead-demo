@@ -185,6 +185,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     let agencyId: string | null = null;
     let agencyEmail: string | undefined = process.env.ADMIN_EMAIL;
     let agencyName: string | undefined;
+    let bookingUrl: string | null = null;
     if (agencySlug) {
       try {
         const agency = await findAgencyBySlug(agencySlug);
@@ -194,18 +195,24 @@ export async function POST(request: Request): Promise<NextResponse> {
         agencyId = agency?.id ?? null;
         agencyEmail = agency?.email;
         agencyName = agency?.name;
+        bookingUrl = agency?.bookingUrl ?? null;
       } catch (dbError) {
         console.error("Agency lookup failed:", dbError);
       }
     }
+    const envBooking = process.env.NEXT_PUBLIC_BOOKING_URL || null;
+    bookingUrl = bookingUrl || (envBooking && /^https?:\/\//.test(envBooking) ? envBooking : null);
+
+    let saved = false;
     try {
       await createLead(lead, agencyId);
+      saved = true;
       await sendLeadEmail(agencyEmail, lead, agencyName);
     } catch (dbError) {
       console.error("Failed to persist lead:", dbError);
     }
 
-    return NextResponse.json(result, { status: 200 });
+    return NextResponse.json({ ...result, leadId: saved ? lead.id : null, bookingUrl }, { status: 200 });
   } catch (error) {
     console.error("Lead analysis error:", error);
     return NextResponse.json(

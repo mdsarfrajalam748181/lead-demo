@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import LeadForm from "@/components/LeadForm";
 import { Sparkles } from "lucide-react";
+import { findAgencyBySlug } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://example.com";
-const bookingUrl = process.env.NEXT_PUBLIC_BOOKING_URL || "#lead-form";
+const defaultBookingUrl = process.env.NEXT_PUBLIC_BOOKING_URL || "#lead-form";
 
 export const metadata: Metadata = {
   title: { absolute: "AI Lead Conversion System — Never Miss a Hot Lead Again" },
@@ -39,6 +40,15 @@ export default async function HomePage({
   searchParams: Promise<{ agency?: string }>;
 }) {
   const { agency } = await searchParams;
+  let bookingUrl = defaultBookingUrl;
+  if (agency) {
+    try {
+      const a = await findAgencyBySlug(agency.toLowerCase());
+      if (a?.bookingUrl) bookingUrl = a.bookingUrl;
+    } catch {
+      // DB unavailable — fall back to env booking URL
+    }
+  }
   return (
     <div className="min-h-[calc(100vh-3.5rem)]">
       <script
@@ -113,7 +123,7 @@ export default async function HomePage({
               <h3 className="text-sm font-semibold text-white mb-3">Lead Classifications</h3>
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">HOT</span>
+                  <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/30">HOT</span>
                   <span className="text-xs text-slate-400">Urgent, ready to buy</span>
                 </div>
                 <div className="flex items-center gap-2">
