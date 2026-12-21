@@ -1,7 +1,8 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual, randomBytes, scryptSync } from "node:crypto";
 import { cookies } from "next/headers";
 
-export type SessionPayload = { email: string; exp: number };
+export type Role = "super-admin" | "agency";
+export type SessionPayload = { role: Role; email: string; agencyId: string | null; exp: number };
 
 const SESSION_SECRET = process.env.SESSION_SECRET;
 
@@ -26,9 +27,10 @@ export function verifySession(token: string | undefined): SessionPayload | null 
   const b = Buffer.from(expected, "base64url");
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
   try {
-    const payload = JSON.parse(data) as SessionPayload;
+    const payload = JSON.parse(data) as Partial<SessionPayload> & { email: string; exp: number };
     if (payload.exp < Date.now()) return null;
-    return payload;
+    const role: Role = payload.role ?? (payload.email === process.env.ADMIN_EMAIL ? "super-admin" : "agency");
+    return { role, email: payload.email, agencyId: payload.agencyId ?? null, exp: payload.exp };
   } catch {
     return null;
   }
@@ -39,6 +41,20 @@ export function safeEqual(a: string, b: string): boolean {
   const bb = Buffer.from(b);
   if (ab.length !== bb.length) return false;
   return timingSafeEqual(ab, bb);
+}
+
+export function hashPassword(password: string): string {
+  const salt = randomBytes(16).toString("hex");
+  const hash = scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${hash}`;
+}
+
+export function verifyPassword(password: string, stored: string): boolean {
+  const [salt, hash] = stored.split(":");
+  if (!salt || !hash) return false;
+  const expected = Buffer.from(hash, "hex");
+  const actual = scryptSync(password, salt, 64);
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
 export const SESSION_COOKIE = "admin_session";

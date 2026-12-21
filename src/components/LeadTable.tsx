@@ -30,9 +30,10 @@ function isSynth(id: string): boolean {
   return id.startsWith("synth-");
 }
 
-export default function LeadTable() {
+export default function LeadTable({ defaultShowDemo = false }: { defaultShowDemo?: boolean }) {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showDemo, setShowDemo] = useState(defaultShowDemo);
 
   async function loadLeads() {
     try {
@@ -67,6 +68,8 @@ export default function LeadTable() {
   }
 
   const userLeads = leads.filter((l) => !isSynth(l.id));
+  const demoCount = leads.length - userLeads.length;
+  const visibleLeads = showDemo ? leads : userLeads;
 
   return (
     <div className="space-y-6">
@@ -75,9 +78,15 @@ export default function LeadTable() {
         <div>
           <h2 className="text-2xl font-bold text-white">Lead Dashboard</h2>
           <p className="text-sm text-slate-400 mt-1">
-            {leads.length} total leads ({userLeads.length} submitted, {leads.length - userLeads.length} demo)
+            {userLeads.length} submitted leads{demoCount > 0 ? ` (${demoCount} demo)` : ""}
           </p>
         </div>
+        <button
+          onClick={() => setShowDemo((s) => !s)}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-navy-600/60 text-slate-300 text-sm font-medium hover:bg-navy-700/50 hover:text-white transition-colors"
+        >
+          {showDemo ? "Hide Demo Leads" : "Show Demo Leads"}
+        </button>
       </div>
 
       {/* Desktop Table */}
@@ -95,7 +104,7 @@ export default function LeadTable() {
               </tr>
             </thead>
             <tbody>
-              {leads.map((lead) => {
+              {visibleLeads.map((lead) => {
                 const statusConfig = STATUS_CONFIG[lead.status] || STATUS_CONFIG.COLD;
                 const synth = isSynth(lead.id);
                 return (
@@ -159,7 +168,7 @@ export default function LeadTable() {
 
       {/* Mobile Cards */}
       <div className="md:hidden space-y-4">
-        {leads.map((lead) => {
+        {visibleLeads.map((lead) => {
           const statusConfig = STATUS_CONFIG[lead.status] || STATUS_CONFIG.COLD;
           const synth = isSynth(lead.id);
           return (
@@ -214,7 +223,7 @@ export default function LeadTable() {
         })}
       </div>
 
-      {leads.length === 0 && (
+      {visibleLeads.length === 0 && (
         <div className="bg-navy-800/60 border border-navy-600/50 rounded-xl p-8 text-center">
           <p className="text-slate-400">No leads yet. Submit an enquiry from the Live Demo page.</p>
         </div>

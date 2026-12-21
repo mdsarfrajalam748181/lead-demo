@@ -1,4 +1,5 @@
 import { neon } from "@neondatabase/serverless";
+import { randomUUID } from "node:crypto";
 import type { Lead } from "@/types";
 
 const sql = neon(process.env.DATABASE_URL ?? "postgres://localhost/db");
@@ -15,6 +16,25 @@ type Row = {
   followup_draft: string;
   appointment_slot: string | null;
   appointment_status: string | null;
+  created_at: string;
+};
+
+export type Agency = {
+  id: string;
+  name: string;
+  email: string;
+  slug: string;
+  niche: string;
+  createdAt: string;
+};
+
+type AgencyRow = {
+  id: string;
+  name: string;
+  email: string;
+  password_hash?: string;
+  slug: string;
+  niche: string;
   created_at: string;
 };
 
@@ -35,30 +55,89 @@ function toLead(r: Row): Lead {
   };
 }
 
-export async function listLeads(): Promise<Lead[]> {
-  const rows = (await sql`SELECT * FROM leads ORDER BY created_at DESC`) as Row[];
+function toAgency(r: AgencyRow): Agency {
+  return {
+    id: r.id,
+    name: r.name,
+    email: r.email,
+    slug: r.slug,
+    niche: r.niche,
+    createdAt: new Date(r.created_at).toISOString(),
+  };
+}
+
+export async function listLeads(agencyId?: string): Promise<Lead[]> {
+  const rows = (agencyId
+    ? await sql`SELECT * FROM leads WHERE agency_id = ${agencyId} ORDER BY created_at DESC`
+    : await sql`SELECT * FROM leads ORDER BY created_at DESC`) as Row[];
   return rows.map(toLead);
 }
 
-export async function createLead(lead: Lead): Promise<void> {
+export async function createLead(lead: Lead, agencyId: string | null): Promise<void> {
   await sql`
-    INSERT INTO leads (id, name, contact, niche, message, status, reason, reply, followup_draft, appointment_slot, appointment_status, created_at)
-    VALUES (${lead.id}, ${lead.name}, ${lead.contact}, ${lead.niche}, ${lead.message}, ${lead.status}, ${lead.reason}, ${lead.reply}, ${lead.followupDraft}, ${lead.appointmentSlot}, ${lead.appointmentStatus}, ${lead.createdAt})
+    INSERT INTO leads (id, name, contact, niche, message, status, reason, reply, followup_draft, appointment_slot, appointment_status, created_at, agency_id)
+    VALUES (${lead.id}, ${lead.name}, ${lead.contact}, ${lead.niche}, ${lead.message}, ${lead.status}, ${lead.reason}, ${lead.reply}, ${lead.followupDraft}, ${lead.appointmentSlot}, ${lead.appointmentStatus}, ${lead.createdAt}, ${agencyId})
   `;
 }
 
-export async function deleteLead(id: string): Promise<void> {
-  await sql`DELETE FROM leads WHERE id = ${id}`;
+export async function deleteLead(id: string, agencyId?: string): Promise<void> {
+  if (agencyId) {
+    await sql`DELETE FROM leads WHERE id = ${id} AND agency_id = ${agencyId}`;
+  } else {
+    await sql`DELETE FROM leads WHERE id = ${id}`;
+  }
 }
 
 export async function updateLead(
   id: string,
-  fields: { appointmentSlot?: string | null; appointmentStatus?: string | null }
+  fields: { appointmentSlot?: string | null; appointmentStatus?: string | null },
+  agencyId?: string
 ): Promise<void> {
-  await sql`
-    UPDATE leads
-    SET appointment_slot = COALESCE(${fields.appointmentSlot ?? null}, appointment_slot),
-        appointment_status = COALESCE(${fields.appointmentStatus ?? null}, appointment_status)
-    WHERE id = ${id}
-  `;
+  if (agencyId) {
+    await sql`
+      UPDATE leads
+      SET appointment_slot = COALESCE(${fields.appointmentSlot ?? null}, appointment_slot),
+          appointment_status = COALESCE(${fields.appointmentStatus ?? null}, appointment_status)
+      WHERE id = ${id} AND agency_id = ${agencyId}
+    `;
+  } else {
+    await sql`
+      UPDATE leads
+      SET appointment_slot = COALESCE(${fields.appointmentSlot ?? null}, appointment_slot),
+          appointment_status = COALESCE(${fields.appointmentStatus ?? null}, appointment_status)
+      WHERE id = ${id}
+    `;
+  }
+}
+
+export async function listAgencies(): Promise<Agency[]> {
+  const rows = (await sql`SELECT id, name, email, slug, niche, created_at FROM agencies ORDER BY created_at DESC`) as AgencyRow[];
+  return rows.map(toAgency);
+}
+
+export async function findAgencyByEmail(email: string): Promise<(Agency & { passwordHash: string }) | null> {
+  const rows = (await sql`SELECT * FROM agencies WHERE lower(email) = lower(${email}) LIMIT 1`) as AgencyRow[];
+  const r = rows[0];
+  return r ? { ...toAgency(r), passwordHash: r.password_hash ?? "" } : null;
+}
+
+export async function findAgencyBySlug(slug: string): Promise<Agency | null> {
+  const rows = (await sql`SELECT id, name, email, slug, niche, created_at FROM agencies WHERE slug = ${slug} LIMIT 1`) as AgencyRow[];
+  return rows[0] ? toAgency(rows[0]) : null;
+}
+
+export async function createAgency(input: {
+  name: string;
+  email: string;
+  passwordHash: string;
+  slug: string;
+  niche: string;
+}): Promise<Agency> {
+  const id = randomUUID();
+  const rows = (await sql`
+    INSERT INTO agencies (id, name, email, password_hash, slug, niche)
+    VALUES (${id}, ${input.name}, ${input.email}, ${input.passwordHash}, ${input.slug}, ${input.niche})
+    RETURNING id, name, email, slug, niche, created_at
+  `) as AgencyRow[];
+  return toAgency(rows[0]);
 }

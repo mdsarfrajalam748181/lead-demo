@@ -1,7 +1,14 @@
 import LeadForm from "@/components/LeadForm";
 import { Sparkles } from "lucide-react";
 
-export default function HomePage() {
+export const dynamic = "force-dynamic";
+
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ agency?: string }>;
+}) {
+  const { agency } = await searchParams;
   return (
     <div className="min-h-[calc(100vh-3.5rem)]">
       {/* Hero Section */}
@@ -27,7 +34,7 @@ export default function HomePage() {
       <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2">
-            <LeadForm />
+            <LeadForm agencySlug={agency ?? null} />
           </div>
 
           {/* Sidebar Info */}

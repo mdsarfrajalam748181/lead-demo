@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import type { AnalyzeResponse, Lead } from "@/types";
-import { createLead } from "@/lib/db";
+import { createLead, findAgencyBySlug } from "@/lib/db";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 
 const anthropic = new Anthropic({
@@ -105,6 +105,9 @@ export async function POST(request: Request): Promise<NextResponse> {
   try {
     const body = await request.json();
     const { name, contact, message, niche } = validateInput(body);
+    const agencySlug = typeof (body as { agencySlug?: unknown }).agencySlug === "string"
+      ? (body as { agencySlug: string }).agencySlug.trim().toLowerCase()
+      : "";
     let result: AnalyzeResponse;
     if (process.env.ANTHROPIC_API_KEY) {
       result = await analyzeWithAI(name, contact, niche, message);
@@ -128,8 +131,16 @@ export async function POST(request: Request): Promise<NextResponse> {
       appointmentStatus: null,
       createdAt: new Date().toISOString(),
     };
+    let agencyId: string | null = null;
+    if (agencySlug) {
+      try {
+        agencyId = (await findAgencyBySlug(agencySlug))?.id ?? null;
+      } catch (dbError) {
+        console.error("Agency lookup failed:", dbError);
+      }
+    }
     try {
-      await createLead(lead);
+      await createLead(lead, agencyId);
     } catch (dbError) {
       console.error("Failed to persist lead:", dbError);
     }

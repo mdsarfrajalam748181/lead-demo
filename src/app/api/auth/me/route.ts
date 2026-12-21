@@ -15,5 +15,5 @@ export async function GET(): Promise<NextResponse> {
     return NextResponse.json({ authenticated: false });
   }
 
-  return NextResponse.json({ authenticated: true, email: payload.email });
+  return NextResponse.json({ authenticated: true, email: payload.email, role: payload.role, agencyId: payload.agencyId });
 }

@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { signSession, safeEqual, SESSION_COOKIE, SESSION_TTL_MS } from "@/lib/auth";
+import { signSession, safeEqual, verifyPassword, SESSION_COOKIE, SESSION_TTL_MS, type SessionPayload } from "@/lib/auth";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
+import { findAgencyByEmail } from "@/lib/db";
 
 export async function POST(request: Request): Promise<NextResponse> {
-  const email = process.env.ADMIN_EMAIL;
-  const password = process.env.ADMIN_PASSWORD;
+  const adminEmail = process.env.ADMIN_EMAIL;
+  const adminPassword = process.env.ADMIN_PASSWORD;
   const secret = process.env.SESSION_SECRET;
-  if (!email || !password || !secret) {
+  if (!adminEmail || !adminPassword || !secret) {
     return NextResponse.json({ error: "Server configuration error" }, { status: 500 });
   }
 
@@ -23,11 +24,28 @@ export async function POST(request: Request): Promise<NextResponse> {
       return NextResponse.json({ error: "Email and password are required" }, { status: 400 });
     }
 
-    if (!safeEqual(inputEmail, email) || !safeEqual(inputPassword, password)) {
+    const email = inputEmail.trim();
+    let session: Omit<SessionPayload, "exp"> | null = null;
+
+    if (safeEqual(email, adminEmail) && safeEqual(inputPassword, adminPassword)) {
+      session = { role: "super-admin", email: adminEmail, agencyId: null };
+    } else {
+      let agency: Awaited<ReturnType<typeof findAgencyByEmail>> = null;
+      try {
+        agency = await findAgencyByEmail(email);
+      } catch (dbError) {
+        console.error("Agency lookup failed:", dbError);
+      }
+      if (agency && verifyPassword(inputPassword, agency.passwordHash)) {
+        session = { role: "agency", email: agency.email, agencyId: agency.id };
+      }
+    }
+
+    if (!session) {
       return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
     }
 
-    const token = signSession({ email, exp: Date.now() + SESSION_TTL_MS });
+    const token = signSession({ ...session, exp: Date.now() + SESSION_TTL_MS });
     const cookieStore = await cookies();
     cookieStore.set(SESSION_COOKIE, token, {
       httpOnly: true,

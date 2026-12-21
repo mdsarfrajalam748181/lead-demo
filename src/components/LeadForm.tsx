@@ -50,7 +50,7 @@ const STATUS_CONFIG: Record<AnalyzeResponse["status"], { label: string; bg: stri
   },
 };
 
-export default function LeadForm() {
+export default function LeadForm({ agencySlug }: { agencySlug?: string | null }) {
   const [niche, setNiche] = useState<string>("");
   const [name, setName] = useState("");
   const [contact, setContact] = useState("");
@@ -82,7 +82,7 @@ export default function LeadForm() {
       const res = await fetch("/api/analyze-lead", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, contact, message, niche }),
+        body: JSON.stringify({ name, contact, message, niche, agencySlug: agencySlug ?? undefined }),
       });
 
       const data = await res.json();
