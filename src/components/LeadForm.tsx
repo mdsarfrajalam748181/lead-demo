@@ -92,29 +92,6 @@ export default function LeadForm() {
       }
 
       setResult(data);
-
-      const lead = {
-        id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
-        name,
-        contact,
-        niche,
-        message,
-        status: data.status,
-        reason: data.reason,
-        reply: data.reply,
-        followupDraft: data.followupDraft,
-        appointmentSlot: null,
-        appointmentStatus: null,
-        createdAt: new Date().toISOString(),
-      };
-
-      try {
-        const existing = JSON.parse(localStorage.getItem("lead-demo-user-leads") || "[]");
-        existing.unshift(lead);
-        localStorage.setItem("lead-demo-user-leads", JSON.stringify(existing));
-      } catch {
-        // localStorage unavailable
-      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
     } finally {
@@ -346,7 +323,7 @@ export default function LeadForm() {
         <p className="text-xs text-amber-300/80 leading-relaxed">
           <strong>Demo Environment Notice:</strong> This is a demonstration system. Do not submit
           real sensitive client data, personal information, or confidential business details. All
-          data is stored locally in your browser for demonstration purposes only.
+          submitted enquiries are stored in the demo database for demonstration purposes only.
         </p>
       </div>
     </div>

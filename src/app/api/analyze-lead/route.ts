@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
-import type { AnalyzeResponse } from "@/types";
+import type { AnalyzeResponse, Lead } from "@/types";
+import { createLead } from "@/lib/db";
+import { rateLimit, clientIp } from "@/lib/rate-limit";
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -97,6 +99,9 @@ Return ONLY the JSON object, nothing else.`;
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
+  if (!rateLimit(`analyze:${clientIp(request)}`, 5, 60_000)) {
+    return NextResponse.json({ error: "Too many requests. Please wait a moment." }, { status: 429 });
+  }
   try {
     const body = await request.json();
     const { name, contact, message, niche } = validateInput(body);
@@ -108,6 +113,27 @@ export async function POST(request: Request): Promise<NextResponse> {
       result = getMockResponse(name, niche, message);
       (result as AnalyzeResponse & { _mock?: boolean })._mock = true;
     }
+
+    const lead: Lead = {
+      id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+      name,
+      contact,
+      niche,
+      message,
+      status: result.status,
+      reason: result.reason,
+      reply: result.reply,
+      followupDraft: result.followupDraft,
+      appointmentSlot: null,
+      appointmentStatus: null,
+      createdAt: new Date().toISOString(),
+    };
+    try {
+      await createLead(lead);
+    } catch (dbError) {
+      console.error("Failed to persist lead:", dbError);
+    }
+
     return NextResponse.json(result, { status: 200 });
   } catch (error) {
     console.error("Lead analysis error:", error);

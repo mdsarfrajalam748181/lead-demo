@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Trash2, User, Mail, Clock, MessageSquare } from "lucide-react";
+import { Trash2, User, Clock, MessageSquare } from "lucide-react";
 import type { Lead } from "@/types";
-import { getAllLeads, clearUserLeads } from "@/lib/storage";
+import { getSynthLeads } from "@/lib/storage";
 
 const STATUS_CONFIG: Record<string, { label: string; bg: string; text: string; border: string }> = {
   HOT: {
@@ -26,26 +26,36 @@ const STATUS_CONFIG: Record<string, { label: string; bg: string; text: string; b
   },
 };
 
+function isSynth(id: string): boolean {
+  return id.startsWith("synth-");
+}
+
 export default function LeadTable() {
   const [leads, setLeads] = useState<Lead[]>([]);
-  const [isClient, setIsClient] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  function loadLeads() {
-    const all = getAllLeads();
-    setLeads(all.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+  async function loadLeads() {
+    try {
+      const res = await fetch("/api/leads");
+      const data = await res.json();
+      const dbLeads: Lead[] = res.ok && Array.isArray(data.leads) ? data.leads : [];
+      const all = [...dbLeads, ...getSynthLeads()];
+      setLeads(all.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
-    setIsClient(true);
     loadLeads();
   }, []);
 
-  function handleClearDemoLeads() {
-    clearUserLeads();
+  async function handleDelete(id: string) {
+    await fetch(`/api/leads/${id}`, { method: "DELETE" });
     loadLeads();
   }
 
-  if (!isClient) {
+  if (loading) {
     return (
       <div className="bg-navy-800/60 border border-navy-600/50 rounded-xl p-6">
         <div className="animate-pulse space-y-4">
@@ -56,27 +66,18 @@ export default function LeadTable() {
     );
   }
 
-  const userLeads = leads.filter((l) => !l.id.startsWith("synth-"));
+  const userLeads = leads.filter((l) => !isSynth(l.id));
 
   return (
     <div className="space-y-6">
-      {/* Header with clear button */}
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-white">Lead Dashboard</h2>
           <p className="text-sm text-slate-400 mt-1">
-            {leads.length} total leads ({userLeads.length} user-submitted, {leads.length - userLeads.length} demo)
+            {leads.length} total leads ({userLeads.length} submitted, {leads.length - userLeads.length} demo)
           </p>
         </div>
-        {userLeads.length > 0 && (
-          <button
-            onClick={handleClearDemoLeads}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-red-500/30 text-red-400 text-sm font-medium hover:bg-red-500/10 transition-colors"
-          >
-            <Trash2 className="h-4 w-4" />
-            Clear User Leads
-          </button>
-        )}
       </div>
 
       {/* Desktop Table */}
@@ -90,18 +91,27 @@ export default function LeadTable() {
                 <th className="text-left px-4 py-3 text-slate-400 font-medium">Status</th>
                 <th className="text-left px-4 py-3 text-slate-400 font-medium">AI Summary / Reply</th>
                 <th className="text-left px-4 py-3 text-slate-400 font-medium">Appointment</th>
+                <th className="text-right px-4 py-3 text-slate-400 font-medium"></th>
               </tr>
             </thead>
             <tbody>
               {leads.map((lead) => {
                 const statusConfig = STATUS_CONFIG[lead.status] || STATUS_CONFIG.COLD;
+                const synth = isSynth(lead.id);
                 return (
-                  <tr key={lead.id} className="border-b border-navy-600/50/50 hover:bg-navy-700/20">
+                  <tr key={lead.id} className="border-b border-navy-600/50 hover:bg-navy-700/20">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <User className="h-4 w-4 text-slate-500" />
                         <div>
-                          <p className="text-white font-medium">{lead.name}</p>
+                          <p className="text-white font-medium flex items-center gap-2">
+                            {lead.name}
+                            {synth && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-500/10 text-slate-400 border border-slate-500/30">
+                                Demo
+                              </span>
+                            )}
+                          </p>
                           <p className="text-xs text-slate-500">{lead.contact}</p>
                         </div>
                       </div>
@@ -128,6 +138,17 @@ export default function LeadTable() {
                         <span className="text-slate-500 text-xs">None</span>
                       )}
                     </td>
+                    <td className="px-4 py-3 text-right">
+                      {!synth && (
+                        <button
+                          onClick={() => handleDelete(lead.id)}
+                          className="inline-flex items-center justify-center p-1.5 rounded-md text-red-400 hover:bg-red-500/10"
+                          aria-label="Delete lead"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 );
               })}
@@ -140,13 +161,21 @@ export default function LeadTable() {
       <div className="md:hidden space-y-4">
         {leads.map((lead) => {
           const statusConfig = STATUS_CONFIG[lead.status] || STATUS_CONFIG.COLD;
+          const synth = isSynth(lead.id);
           return (
             <div key={lead.id} className="bg-navy-800/60 border border-navy-600/50 rounded-xl p-4 space-y-3">
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-2">
                   <User className="h-4 w-4 text-slate-500" />
                   <div>
-                    <p className="text-white font-medium">{lead.name}</p>
+                    <p className="text-white font-medium flex items-center gap-2">
+                      {lead.name}
+                      {synth && (
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-500/10 text-slate-400 border border-slate-500/30">
+                          Demo
+                        </span>
+                      )}
+                    </p>
                     <p className="text-xs text-slate-500">{lead.contact}</p>
                   </div>
                 </div>
@@ -171,6 +200,15 @@ export default function LeadTable() {
                   {lead.appointmentSlot || "No appointment"}
                 </div>
               </div>
+              {!synth && (
+                <button
+                  onClick={() => handleDelete(lead.id)}
+                  className="w-full inline-flex items-center justify-center gap-2 py-2 rounded-lg border border-red-500/30 text-red-400 text-sm font-medium hover:bg-red-500/10"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Delete
+                </button>
+              )}
             </div>
           );
         })}

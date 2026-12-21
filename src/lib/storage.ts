@@ -1,62 +1,6 @@
 import { Lead } from "@/types";
 
-const STORAGE_KEY = "lead-demo-user-leads";
-
-function isBrowser(): boolean {
-  return typeof window !== "undefined";
-}
-
-export function getUserLeads(): Lead[] {
-  if (!isBrowser()) return [];
-
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed: Lead[] = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (l) =>
-        typeof l === "object" &&
-        typeof l.id === "string" &&
-        typeof l.name === "string" &&
-        typeof l.contact === "string" &&
-        typeof l.niche === "string" &&
-        typeof l.message === "string" &&
-        ["HOT", "WARM", "COLD"].includes(l.status) &&
-        typeof l.reason === "string" &&
-        typeof l.reply === "string" &&
-        typeof l.followupDraft === "string"
-    );
-  } catch {
-    console.error("Failed to read leads from localStorage");
-    return [];
-  }
-}
-
-export function saveUserLead(lead: Lead): void {
-  if (!isBrowser()) return;
-
-  try {
-    const existing = getUserLeads();
-    existing.unshift(lead);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(existing));
-  } catch {
-    console.error("Failed to save lead to localStorage");
-  }
-}
-
-export function clearUserLeads(): void {
-  if (!isBrowser()) return;
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    console.error("Failed to clear leads from localStorage");
-  }
-}
-
 export function getSynthLeads(): Lead[] {
-  const now = new Date().toISOString();
-
   return [
     {
       id: "synth-1",
@@ -124,10 +68,4 @@ export function getSynthLeads(): Lead[] {
       createdAt: new Date(Date.now() - 86400000 * 5).toISOString(),
     },
   ];
-}
-
-export function getAllLeads(): Lead[] {
-  const userLeads = getUserLeads();
-  const synthLeads = getSynthLeads();
-  return [...userLeads, ...synthLeads];
 }
