@@ -5,33 +5,73 @@ import { findAgencyBySlug } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://example.com";
+const SITE_URL = "https://leads.sarfarazenterprise.com";
+const SITE_TITLE = "Sarfaraz Leads — AI Lead Conversion & Qualification System";
+const description =
+  "AI lead conversion system for agencies: automated lead capture, instant AI follow-up drafts, HOT/WARM/COLD lead scoring, and agency lead management workflows.";
 const defaultBookingUrl = process.env.NEXT_PUBLIC_BOOKING_URL || "#lead-form";
 
 export const metadata: Metadata = {
-  title: { absolute: "AI Lead Conversion System — Never Miss a Hot Lead Again" },
-  description:
-    "Capture every enquiry, let AI score HOT/WARM/COLD in seconds, and send instant follow-ups. Built for real estate, dental, and home-service agencies.",
+  title: { absolute: SITE_TITLE },
+  description,
+  keywords: [
+    "AI lead conversion system",
+    "lead management software",
+    "automated lead capture",
+    "agency lead CRM",
+    "real estate lead automation",
+    "Sarfaraz Leads",
+    "LeadFlow by Sarfaraz",
+    "Sarfaraz Enterprise",
+  ],
   alternates: { canonical: "/" },
   openGraph: {
-    title: "AI Lead Conversion System — Never Miss a Hot Lead Again",
-    description:
-      "Capture every enquiry, let AI score HOT/WARM/COLD in seconds, and send instant follow-ups.",
     type: "website",
-    url: "/",
+    url: SITE_URL,
+    title: SITE_TITLE,
+    description,
+    siteName: "Sarfaraz Leads",
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Sarfaraz Leads — AI lead conversion and automated lead capture" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description,
+    images: ["/og.png"],
   },
 };
 
 const jsonLd = {
   "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "AI Lead Conversion System",
-  applicationCategory: "BusinessApplication",
-  operatingSystem: "Web",
-  url: siteUrl,
-  description:
-    "AI-powered lead qualification that scores enquiries as HOT, WARM, or COLD and drafts personalised replies instantly.",
-  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      name: "Sarfaraz Leads",
+      alternateName: ["LeadFlow by Sarfaraz", "AI Lead Conversion & Qualification System"],
+      url: SITE_URL,
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Web",
+      description:
+        "AI-powered lead qualification that scores enquiries HOT, WARM, or COLD, sends instant email alerts, and drafts personalised follow-up replies.",
+      publisher: {
+        "@type": "Organization",
+        name: "Sarfaraz Enterprise",
+        url: "https://sarfarazenterprise.com",
+      },
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    },
+    {
+      "@type": "Organization",
+      name: "Sarfaraz Enterprise",
+      url: "https://sarfarazenterprise.com",
+      owns: {
+        "@type": "WebSite",
+        name: "Sarfaraz Leads",
+        alternateName: "LeadFlow by Sarfaraz",
+        url: SITE_URL,
+      },
+    },
+  ],
 };
 
 export default async function HomePage({
@@ -44,7 +84,7 @@ export default async function HomePage({
   if (agency) {
     try {
       const a = await findAgencyBySlug(agency.toLowerCase());
-      if (a?.bookingUrl) bookingUrl = a.bookingUrl;
+      if (a?.bookingUrl && /^https?:\/\//i.test(a.bookingUrl)) bookingUrl = a.bookingUrl;
     } catch {
       // DB unavailable — fall back to env booking URL
     }
@@ -60,7 +100,7 @@ export default async function HomePage({
         <div className="absolute inset-0 bg-gradient-to-b from-indigo-500/5 to-transparent" />
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-10">
           <div className="flex items-center gap-2 mb-4">
-            <Sparkles className="h-5 w-5 text-brand-400" />
+            <Sparkles className="h-5 w-5 text-brand-400" aria-hidden="true" />
             <span className="text-sm font-medium text-brand-400">AI-Powered Lead Qualification</span>
           </div>
           <h1 className="text-4xl sm:text-5xl font-bold text-white mb-4 leading-tight">
@@ -89,7 +129,7 @@ export default async function HomePage({
       </section>
 
       {/* Form Section */}
-      <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
+      <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pb-16" aria-label="Lead capture form">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2">
             <LeadForm agencySlug={agency ?? null} />
@@ -98,7 +138,7 @@ export default async function HomePage({
           {/* Sidebar Info */}
           <div className="space-y-4">
             <div className="bg-navy-800/40 border border-navy-600/40 rounded-xl p-5">
-              <h3 className="text-sm font-semibold text-white mb-3">How It Works</h3>
+              <h2 className="text-sm font-semibold text-white mb-3">How It Works</h2>
               <ol className="space-y-3">
                 <li className="flex gap-3">
                   <span className="flex-shrink-0 w-6 h-6 rounded-full bg-indigo-500/20 text-brand-400 text-xs flex items-center justify-center font-semibold">1</span>
@@ -120,7 +160,7 @@ export default async function HomePage({
             </div>
 
             <div className="bg-navy-800/40 border border-navy-600/40 rounded-xl p-5">
-              <h3 className="text-sm font-semibold text-white mb-3">Lead Classifications</h3>
+              <h2 className="text-sm font-semibold text-white mb-3">Lead Classifications</h2>
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
                   <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/30">HOT</span>

@@ -1,14 +1,26 @@
 import type { MetadataRoute } from "next";
 
-const base = process.env.NEXT_PUBLIC_SITE_URL || "https://example.com";
+const BASE = "https://leads.sarfarazenterprise.com";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     {
-      url: base,
+      url: `${BASE}/`,
       lastModified: new Date(),
       changeFrequency: "weekly",
-      priority: 1,
+      priority: 1.0,
+    },
+    {
+      url: `${BASE}/privacy`,
+      lastModified: new Date(),
+      changeFrequency: "weekly",
+      priority: 0.3,
+    },
+    {
+      url: `${BASE}/terms`,
+      lastModified: new Date(),
+      changeFrequency: "weekly",
+      priority: 0.3,
     },
   ];
 }

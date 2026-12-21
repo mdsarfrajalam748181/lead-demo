@@ -258,7 +258,7 @@ export default function LeadForm({ agencySlug }: { agencySlug?: string | null })
         <label className="block text-sm font-medium text-slate-400 mb-2">
           Select Niche <span className="text-red-400">*</span>
         </label>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="group" aria-label="Select industry niche">
           {NICHES.map((n) => (
             <button
               key={n}

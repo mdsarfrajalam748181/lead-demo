@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { deleteLead, updateLead } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
+import { isSameOrigin } from "@/lib/csrf";
 import type { PipelineStatus } from "@/types";
 
 const PIPELINE_STATUSES: PipelineStatus[] = ["New", "Contacted", "Booked", "Won", "Lost"];
@@ -9,6 +10,9 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
+  if (!isSameOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const session = await requireAdmin();
   if (!session || (session.role !== "super-admin" && !session.agencyId)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -40,9 +44,12 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
+  if (!isSameOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const session = await requireAdmin();
   if (!session || (session.role !== "super-admin" && !session.agencyId)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

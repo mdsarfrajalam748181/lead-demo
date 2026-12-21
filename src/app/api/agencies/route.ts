@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { listAgencies, createAgency, findAgencyByEmail } from "@/lib/db";
 import { hashPassword, requireAdmin } from "@/lib/auth";
+import { isSameOrigin } from "@/lib/csrf";
 
 const VALID_NICHES = ["Real Estate", "Dental Clinic", "Roofing / Home Services"];
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -29,6 +30,9 @@ export async function GET(): Promise<NextResponse> {
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
+  if (!isSameOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const session = await requireAdmin();
   if (!session || session.role !== "super-admin") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });

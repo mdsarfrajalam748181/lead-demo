@@ -3,6 +3,9 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { AnalyzeResponse, Lead } from "@/types";
 import { createLead, findAgencyBySlug } from "@/lib/db";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
+import { isSameOrigin } from "@/lib/csrf";
+
+class InputError extends Error {}
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -13,20 +16,20 @@ const VALID_NICHES = ["Real Estate", "Dental Clinic", "Roofing / Home Services"]
 
 function validateInput(body: unknown): { name: string; contact: string; message: string; niche: string } {
   if (!body || typeof body !== "object") {
-    throw new Error("Invalid request body");
+    throw new InputError("Invalid request body");
   }
   const { name, contact, message, niche } = body as Record<string, unknown>;
   if (typeof name !== "string" || name.trim().length === 0 || name.length > MAX_FIELD_LENGTH) {
-    throw new Error("Name is required and must be under 2000 characters");
+    throw new InputError("Name is required and must be under 2000 characters");
   }
   if (typeof contact !== "string" || contact.trim().length === 0 || contact.length > MAX_FIELD_LENGTH) {
-    throw new Error("Contact is required and must be under 2000 characters");
+    throw new InputError("Contact is required and must be under 2000 characters");
   }
   if (typeof message !== "string" || message.trim().length === 0 || message.length > MAX_FIELD_LENGTH) {
-    throw new Error("Message is required and must be under 2000 characters");
+    throw new InputError("Message is required and must be under 2000 characters");
   }
   if (typeof niche !== "string" || !VALID_NICHES.includes(niche as (typeof VALID_NICHES)[number])) {
-    throw new Error("Niche must be one of: Real Estate, Dental Clinic, Roofing / Home Services");
+    throw new InputError("Niche must be one of: Real Estate, Dental Clinic, Roofing / Home Services");
   }
   return { name: name.trim(), contact: contact.trim(), message: message.trim(), niche };
 }
@@ -144,6 +147,9 @@ async function sendLeadEmail(to: string | undefined, lead: Lead, agencyName?: st
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
+  if (!isSameOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   if (!rateLimit(`analyze:${clientIp(request)}`, 10, 10 * 60_000)) {
     return NextResponse.json({ error: "Too many requests. Please try again later." }, { status: 429 });
   }
@@ -195,7 +201,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         agencyId = agency?.id ?? null;
         agencyEmail = agency?.email;
         agencyName = agency?.name;
-        bookingUrl = agency?.bookingUrl ?? null;
+        bookingUrl = agency?.bookingUrl && /^https?:\/\//i.test(agency.bookingUrl) ? agency.bookingUrl : null;
       } catch (dbError) {
         console.error("Agency lookup failed:", dbError);
       }
@@ -215,8 +221,11 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ ...result, leadId: saved ? lead.id : null, bookingUrl }, { status: 200 });
   } catch (error) {
     console.error("Lead analysis error:", error);
+    if (error instanceof InputError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "An error occurred during lead analysis. Please try again." },
+      { error: "An error occurred during lead analysis. Please try again." },
       { status: 400 }
     );
   }

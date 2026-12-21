@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { bookLead } from "@/lib/db";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
+import { isSameOrigin } from "@/lib/csrf";
 
 const TIME_SLOTS = [
   "09:00 AM", "10:00 AM", "11:00 AM",
@@ -24,6 +25,9 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
+  if (!isSameOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   if (!rateLimit(`book:${clientIp(request)}`, 10, 10 * 60_000)) {
     return NextResponse.json({ error: "Too many requests. Please try again later." }, { status: 429 });
   }

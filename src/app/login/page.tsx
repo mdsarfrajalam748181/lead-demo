@@ -52,7 +52,7 @@ export default function LoginPage() {
             <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600/15 border border-brand-600/30">
               <Brain className="h-5 w-5 text-brand-400" />
             </span>
-            <span className="text-sm font-semibold text-white">AI Lead Conversion System</span>
+            <span className="text-sm font-semibold text-white">LeadFlow by Sarfaraz</span>
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-bold text-white mb-1.5">Welcome back</h1>

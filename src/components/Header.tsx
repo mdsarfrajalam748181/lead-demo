@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { Brain, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 
 const navLinks = [
   { href: "/", label: "Lead Form", short: "Form" },
@@ -12,24 +12,41 @@ const navLinks = [
 
 type AuthState = { authenticated: boolean; email?: string; role?: string };
 
+function LogoMark({ className = "h-7 w-7" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" className={className} aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="lf-logo" x1="4" y1="28" x2="28" y2="4" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#06B6D4" />
+          <stop offset="1" stopColor="#2563EB" />
+        </linearGradient>
+      </defs>
+      <rect width="32" height="32" rx="8" fill="url(#lf-logo)" />
+      <path d="M16 6.5L23.5 15H18.75V24.5H13.25V15H8.5L16 6.5Z" fill="#FFFFFF" />
+    </svg>
+  );
+}
+
 function BrandName() {
   const searchParams = useSearchParams();
-  const [brand, setBrand] = useState<{ name: string; logoUrl: string | null }>({ name: "AI Lead Conversion", logoUrl: null });
+  const [brand, setBrand] = useState<{ name: string; logoUrl: string | null } | null>(null);
 
   useEffect(() => {
     const slug = searchParams.get("agency");
     if (!slug) {
-      setBrand({ name: "AI Lead Conversion", logoUrl: null });
+      setBrand(null);
       return;
     }
     fetch(`/api/agency-brand?slug=${encodeURIComponent(slug)}`)
       .then((res) => res.json())
       .then((data) => setBrand({
         name: typeof data.name === "string" && data.name ? data.name : "AI Lead Conversion",
-        logoUrl: typeof data.logoUrl === "string" && data.logoUrl ? data.logoUrl : null,
+        logoUrl: typeof data.logoUrl === "string" && /^https?:\/\//i.test(data.logoUrl) ? data.logoUrl : null,
       }))
       .catch(() => {});
   }, [searchParams]);
+
+  if (!brand) return null;
 
   return (
     <span className="flex items-center gap-2 min-w-0">
@@ -71,12 +88,12 @@ export default function Header() {
         <div className="flex items-center justify-between gap-2 h-14">
           {/* Brand */}
           <Link href="/" className="flex items-center gap-2 min-w-0 shrink">
-            <Brain className="h-6 w-6 text-brand-500 shrink-0" />
+            <LogoMark className="h-7 w-7 shrink-0" />
             <span className="text-sm font-semibold text-white truncate hidden sm:inline">
-              AI Lead Conversion System
+              LeadFlow by Sarfaraz
             </span>
             <span className="text-sm font-semibold text-white truncate sm:hidden">
-              AI Lead Conversion
+              LeadFlow
             </span>
             <Suspense fallback={null}>
               <BrandName />

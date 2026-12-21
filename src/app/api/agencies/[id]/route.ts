@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import { setAgencyActive, setAgencyPassword, deleteAgency } from "@/lib/db";
 import { hashPassword, requireAdmin } from "@/lib/auth";
+import { isSameOrigin } from "@/lib/csrf";
 
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
+  if (!isSameOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const session = await requireAdmin();
   if (!session || session.role !== "super-admin") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -34,9 +38,12 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
+  if (!isSameOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const session = await requireAdmin();
   if (!session || session.role !== "super-admin") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });

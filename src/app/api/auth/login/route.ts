@@ -3,8 +3,12 @@ import { cookies } from "next/headers";
 import { signSession, safeEqual, verifyPassword, SESSION_COOKIE, SESSION_TTL_MS, type SessionPayload } from "@/lib/auth";
 import { rateLimit, isLimited, clientIp } from "@/lib/rate-limit";
 import { findAgencyByEmail } from "@/lib/db";
+import { isSameOrigin } from "@/lib/csrf";
 
 export async function POST(request: Request): Promise<NextResponse> {
+  if (!isSameOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const adminEmail = process.env.ADMIN_EMAIL;
   const adminPassword = process.env.ADMIN_PASSWORD;
   const secret = process.env.SESSION_SECRET;

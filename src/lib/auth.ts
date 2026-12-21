@@ -27,10 +27,11 @@ export function verifySession(token: string | undefined): SessionPayload | null 
   const b = Buffer.from(expected, "base64url");
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
   try {
-    const payload = JSON.parse(data) as Partial<SessionPayload> & { email: string; exp: number };
+    const payload = JSON.parse(data) as Partial<SessionPayload>;
+    if (typeof payload.email !== "string" || typeof payload.exp !== "number") return null;
     if (payload.exp < Date.now()) return null;
-    const role: Role = payload.role ?? (payload.email === process.env.ADMIN_EMAIL ? "super-admin" : "agency");
-    return { role, email: payload.email, agencyId: payload.agencyId ?? null, exp: payload.exp };
+    if (payload.role !== "super-admin" && payload.role !== "agency") return null;
+    return { role: payload.role, email: payload.email, agencyId: payload.agencyId ?? null, exp: payload.exp };
   } catch {
     return null;
   }
