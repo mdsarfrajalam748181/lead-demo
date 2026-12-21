@@ -321,9 +321,8 @@ export default function LeadForm({ agencySlug }: { agencySlug?: string | null })
       <div className="flex items-start gap-2 p-3 rounded-lg bg-warm-bg border border-warm-border">
         <AlertTriangle className="h-4 w-4 text-warm mt-0.5 flex-shrink-0" />
         <p className="text-xs text-amber-300/80 leading-relaxed">
-          <strong>Demo Environment Notice:</strong> This is a demonstration system. Do not submit
-          real sensitive client data, personal information, or confidential business details. All
-          submitted enquiries are stored in the demo database for demonstration purposes only.
+          <strong>Privacy Notice:</strong> Your enquiry is securely processed by our AI assistant
+          and shared only with this agency to respond to your request.
         </p>
       </div>
     </div>

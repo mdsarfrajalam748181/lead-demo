@@ -1,13 +1,34 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { Brain } from "lucide-react";
 
 const navLinks = [
-  { href: "/", label: "Live Demo" },
+  { href: "/", label: "Lead Form" },
   { href: "/dashboard", label: "Agency Dashboard" },
 ];
+
+function BrandName() {
+  const searchParams = useSearchParams();
+  const [brand, setBrand] = useState("AI Lead Conversion");
+
+  useEffect(() => {
+    const slug = searchParams.get("agency");
+    if (!slug) return;
+    fetch(`/api/agency-brand?slug=${encodeURIComponent(slug)}`)
+      .then((res) => res.json())
+      .then((data) => { if (data.name) setBrand(data.name); })
+      .catch(() => {});
+  }, [searchParams]);
+
+  return (
+    <span className="text-sm text-slate-400 mx-2">
+      &middot; Powered by {brand}
+    </span>
+  );
+}
 
 export default function Header() {
   const pathname = usePathname();
@@ -23,9 +44,9 @@ export default function Header() {
               <span className="text-sm font-semibold text-white">
                 AI Lead Conversion System
               </span>
-              <span className="text-sm text-slate-400 mx-2">
-                &middot; Powered by [Agency Brand] &middot; Demonstration Environment
-              </span>
+              <Suspense fallback={<span className="text-sm text-slate-400 mx-2">&middot; Powered by AI Lead Conversion</span>}>
+                <BrandName />
+              </Suspense>
             </div>
             <div className="sm:hidden">
               <span className="text-sm font-semibold text-white">

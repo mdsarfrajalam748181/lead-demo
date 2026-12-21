@@ -30,7 +30,7 @@ export default async function DashboardPage() {
         <p className="text-slate-400 mb-8">
           {isSuperAdmin
             ? "View all leads across agencies and create new agency accounts."
-            : "View and manage your agency's leads."}
+            : "Sample leads are hidden by default for agencies; toggle below to view."}
         </p>
         {isSuperAdmin && <CreateAgencyForm />}
         <LeadTable defaultShowDemo={isSuperAdmin} />

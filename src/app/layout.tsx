@@ -3,7 +3,7 @@ import "./globals.css";
 import Header from "@/components/Header";
 
 export const metadata: Metadata = {
-  title: "AI Lead Conversion Demo",
+  title: "AI Lead Conversion",
   description: "AI-powered lead qualification demonstration for Digital Marketing Agencies",
 };
 
